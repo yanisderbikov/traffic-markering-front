@@ -397,8 +397,54 @@
 }
 
 .photoEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
   font-size: 0.74rem;
-  color: var(--color-faint);
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.photoDrop {
+  position: relative;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.photoDrop:hover,
+.photoDrop:focus-within {
+  border-color: var(--color-ink);
+}
+
+.photoDropBusy {
+  cursor: progress;
+}
+
+.photoPlus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-ink);
+}
+
+.photoBadge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .photoControls {

@@ -384,33 +384,34 @@ export const BriefFields = ({ editor }) => {
       <div className={styles.field}>
         <FieldLabel field="photoKey">Обложка</FieldLabel>
         <div className={styles.photoRow}>
-          <div className={styles.photoPreview}>
-            {photoPreview ? (
-              <img src={photoPreview} alt="Обложка кампании" />
+          <label
+            className={`${styles.photoPreview} ${styles.photoDrop} ${
+              uploadProgress !== null ? styles.photoDropBusy : ''
+            }`}
+          >
+            {photoPreview && <img src={photoPreview} alt="Обложка кампании" />}
+            {uploadProgress !== null ? (
+              <span className={styles.photoBadge}>Загрузка {uploadProgress}%</span>
+            ) : photoPreview ? (
+              <span className={styles.photoBadge}>Заменить</span>
             ) : (
-              <span className={styles.photoEmpty}>Нет обложки</span>
+              <span className={styles.photoEmpty}>
+                <span className={styles.photoPlus}>
+                  <Icon name="plus" size={20} />
+                </span>
+                Загрузить обложку
+              </span>
             )}
-          </div>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={editor.handlePhotoChange}
+              className={styles.fileInput}
+              disabled={uploadProgress !== null}
+              aria-label={photoPreview ? 'Заменить обложку' : 'Загрузить обложку'}
+            />
+          </label>
           <div className={styles.photoControls}>
-            <label
-              className={`${ui.btnSecondary} ${styles.fileBtn} ${
-                uploadProgress !== null ? styles.fileBtnBusy : ''
-              }`}
-            >
-              <Icon name="plus" size={16} />
-              {uploadProgress !== null
-                ? `Загрузка ${uploadProgress}%`
-                : photoPreview
-                  ? 'Заменить обложку'
-                  : 'Загрузить обложку'}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={editor.handlePhotoChange}
-                className={styles.fileInput}
-                disabled={uploadProgress !== null}
-              />
-            </label>
             <span className={ui.hint}>JPEG, PNG, WebP или GIF до 10 МБ.</span>
             <FieldError>{errors.photoKey}</FieldError>
           </div>
