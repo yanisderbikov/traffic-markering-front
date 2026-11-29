@@ -306,7 +306,8 @@ export const withContentRates = (form, contentRates) => {
   };
 };
 
-const topicRateRow = (topic, rateRub = '') => ({
+// Новая тематика сразу получает рекомендованную ставку — средняя + 5%; заказчик может её поменять
+const topicRateRow = (topic, rateRub = recommendedRateInput(topic)) => ({
   name: topic.description,
   rateRub,
   topicCode: topic.code || '',
@@ -491,6 +492,24 @@ export const normalizeLink = (value) => {
 
 export const suggestedRateInput = (medianKopecks) =>
   kopecksToInput(Math.round((medianKopecks * SUGGESTED_RATE_MARKUP) / 100) * 100);
+
+// Бэк считает рекомендованную сам; у тематики, собранной из объявления, её нет — считаем от средней
+export const recommendedRateKopecks = (topic) => {
+  if (topic?.recommendedRatePerThousandKopecks > 0) return topic.recommendedRatePerThousandKopecks;
+  const average = topic?.averageRatePerThousandKopecks;
+  return average > 0 ? Math.round((average * SUGGESTED_RATE_MARKUP) / 100) * 100 : null;
+};
+
+export const recommendedRateInput = (topic) => {
+  const kopecks = recommendedRateKopecks(topic);
+  return kopecks ? kopecksToInput(kopecks) : '';
+};
+
+// На сколько процентов ставка заказчика дешевле (−) или дороже (+) средней по тематике
+export const diffFromAverage = (kopecks, averageKopecks) => {
+  if (!(kopecks > 0) || !(averageKopecks > 0)) return null;
+  return Math.round(((kopecks - averageKopecks) * 100) / averageKopecks);
+};
 
 export const findTopic = (topics, code) =>
   (Array.isArray(topics) ? topics : []).find((topic) => topic?.code === code) || null;

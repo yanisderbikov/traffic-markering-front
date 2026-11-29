@@ -26,7 +26,9 @@ import {
   TOPIC_NAME_MAX,
   compareToMedian,
   compareToTopicAverage,
+  diffFromAverage,
   findTopic,
+  recommendedRateInput,
   isRequired,
   maxMinPayoutKopecks,
   minPaidViewsFor,
@@ -140,20 +142,67 @@ const MedianComparison = ({ value, medianKopecks, loading }) => {
   );
 };
 
-const TopicRateAdvice = ({ value, topic }) => {
+const averageSource = (topic) =>
+  topic.ratedCampaigns > 0
+    ? `Средняя по ставкам заказчиков в ${PERCENT_FORMATTER.format(topic.ratedCampaigns)} ${pluralize(topic.ratedCampaigns, ['объявлении', 'объявлениях', 'объявлениях'])}`
+    : 'Оценка средней ставки по рынку UGC-роликов';
+
+// «−8% к средней»: на сколько заказчик ставит дешевле или дороже средней по тематике
+const AverageDiff = ({ value, topic }) => {
+  const percent = diffFromAverage(rubToKopecks(value), topic.averageRatePerThousandKopecks);
+  if (percent == null) return null;
+  const className = percent < 0 ? styles.medianBelow : percent > 0 ? styles.medianAbove : '';
+  const text =
+    percent < 0
+      ? `на ${PERCENT_FORMATTER.format(-percent)}% дешевле средней`
+      : percent > 0
+        ? `на ${PERCENT_FORMATTER.format(percent)}% дороже средней`
+        : 'как средняя';
+  return (
+    <span className={`${styles.averageDiff} ${className}`} title={averageSource(topic)}>
+      <span className={styles.medianPercent}>{formatPercent(percent)}</span>
+      {text}
+    </span>
+  );
+};
+
+// Ставку поменяли — даём вернуть рекомендованную одним кликом
+const RecommendedRate = ({ value, topic, onApply }) => {
+  const recommended = recommendedRateInput(topic);
+  if (!recommended || recommended === value) return null;
+  return (
+    <button
+      type="button"
+      className={`${ui.linkAccent} ${styles.recommendedRate}`}
+      onClick={() => onApply(recommended)}
+      title="Средняя ставка по тематике + 5%"
+    >
+      Рекомендуем {recommended} ₽
+    </button>
+  );
+};
+
+const TopicRateAdvice = ({ value, topic, onApply }) => {
   const settledValue = useDebouncedValue(value, MEDIAN_SETTLE_MS);
   const average = (
     <span className={styles.medianValue}>{formatRubles(topic.averageRatePerThousandKopecks)}</span>
   );
-  const tone =
-    value === settledValue
-      ? compareToTopicAverage(rubToKopecks(value), topic.averageRatePerThousandKopecks)
-      : null;
+  const settled = value === settledValue;
+  const tone = settled
+    ? compareToTopicAverage(rubToKopecks(value), topic.averageRatePerThousandKopecks)
+    : null;
+  const extras = (
+    <>
+      {settled && <AverageDiff value={value} topic={topic} />}
+      <RecommendedRate value={value} topic={topic} onApply={onApply} />
+    </>
+  );
   if (tone === 'below') {
     return (
       <span className={ui.hintWarn}>
         Ниже средней ставки по тематике «{topic.description}» — {average} за 1 000 просмотров.
         Лучше добавить: за такую ставку креаторы берутся неохотно, и роликов может не быть.
+        {extras}
       </span>
     );
   }
@@ -161,12 +210,14 @@ const TopicRateAdvice = ({ value, topic }) => {
     return (
       <span className={ui.hintOk}>
         Не ниже средней по тематике «{topic.description}» — {average}. Креаторам будет интересно.
+        {extras}
       </span>
     );
   }
   return (
-    <span className={ui.hint}>
+    <span className={ui.hint} title={averageSource(topic)}>
       Средняя ставка по тематике «{topic.description}» — {average} за 1 000 просмотров.
+      {extras}
     </span>
   );
 };
@@ -250,16 +301,22 @@ const TopicRates = ({ editor }) => {
   return (
     <div className={styles.contentRates}>
       {form.contentRates.map((rate, index) => {
-        const average = selectedTopics[index]?.averageRatePerThousandKopecks;
+        const selected = selectedTopics[index];
+        const average = selected?.averageRatePerThousandKopecks;
         const below = compareToTopicAverage(rubToKopecks(rate.rateRub), average) === 'below';
         return (
           <div key={rate.topicCode || rate.name} className={styles.contentRateRow}>
             <span className={styles.contentRateName}>
               {rate.name}
               {average != null && (
-                <span className={below ? ui.hintWarn : ui.hint}>
-                  {below ? 'ниже средней — ' : 'в среднем '}
-                  {formatRubles(average)}
+                <span className={below ? ui.hintWarn : ui.hint} title={averageSource(selected)}>
+                  средняя {formatRubles(average)}
+                  <AverageDiff value={rate.rateRub} topic={selected} />
+                  <RecommendedRate
+                    value={rate.rateRub}
+                    topic={selected}
+                    onApply={(rateRub) => editor.setContentRate(index, rateRub)}
+                  />
                 </span>
               )}
             </span>
@@ -384,33 +441,34 @@ export const BriefFields = ({ editor }) => {
       <div className={styles.field}>
         <FieldLabel field="photoKey">Обложка</FieldLabel>
         <div className={styles.photoRow}>
-          <div className={styles.photoPreview}>
-            {photoPreview ? (
-              <img src={photoPreview} alt="Обложка кампании" />
+          <label
+            className={`${styles.photoPreview} ${styles.photoDrop} ${
+              uploadProgress !== null ? styles.photoDropBusy : ''
+            }`}
+          >
+            {photoPreview && <img src={photoPreview} alt="Обложка кампании" />}
+            {uploadProgress !== null ? (
+              <span className={styles.photoBadge}>Загрузка {uploadProgress}%</span>
+            ) : photoPreview ? (
+              <span className={styles.photoBadge}>Заменить</span>
             ) : (
-              <span className={styles.photoEmpty}>Нет обложки</span>
+              <span className={styles.photoEmpty}>
+                <span className={styles.photoPlus}>
+                  <Icon name="plus" size={20} />
+                </span>
+                Загрузить обложку
+              </span>
             )}
-          </div>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={editor.handlePhotoChange}
+              className={styles.fileInput}
+              disabled={uploadProgress !== null}
+              aria-label={photoPreview ? 'Заменить обложку' : 'Загрузить обложку'}
+            />
+          </label>
           <div className={styles.photoControls}>
-            <label
-              className={`${ui.btnSecondary} ${styles.fileBtn} ${
-                uploadProgress !== null ? styles.fileBtnBusy : ''
-              }`}
-            >
-              <Icon name="plus" size={16} />
-              {uploadProgress !== null
-                ? `Загрузка ${uploadProgress}%`
-                : photoPreview
-                  ? 'Заменить обложку'
-                  : 'Загрузить обложку'}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={editor.handlePhotoChange}
-                className={styles.fileInput}
-                disabled={uploadProgress !== null}
-              />
-            </label>
             <span className={ui.hint}>JPEG, PNG, WebP или GIF до 10 МБ.</span>
             <FieldError>{errors.photoKey}</FieldError>
           </div>
@@ -660,7 +718,7 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
         <MoneyInput editor={editor} id="campaign-rate" name="rateRub" />
         <FieldError>{errors.rateRub}</FieldError>
         {topic?.averageRatePerThousandKopecks != null ? (
-          <TopicRateAdvice value={form.rateRub} topic={topic} />
+          <TopicRateAdvice value={form.rateRub} topic={topic} onApply={editor.setRate} />
         ) : (
           <MedianComparison
             value={form.rateRub}

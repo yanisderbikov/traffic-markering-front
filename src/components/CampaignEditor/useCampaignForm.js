@@ -13,6 +13,7 @@ import {
   PHOTO_TYPES,
   formFromCampaign,
   findTopic,
+  recommendedRateInput,
   formToRequest,
   normalizeLink,
   sameValue,
@@ -96,9 +97,7 @@ const useCampaignForm = (initialCampaign) => {
   const prefillRate = useCallback(() => {
     if (ratePrefilled.current || !benchmarks) return;
     ratePrefilled.current = true;
-    const baseKopecks =
-      topic?.averageRatePerThousandKopecks ?? benchmarks.medianRatePerThousandKopecks;
-    const rateRub = suggestedRateInput(baseKopecks);
+    const rateRub = recommendedRateInput(topic) || suggestedRateInput(benchmarks.medianRatePerThousandKopecks);
     setForm((prev) => (prev.rateRub || prev.contentRates.length > 0 ? prev : { ...prev, rateRub }));
   }, [benchmarks, topic]);
 
@@ -148,6 +147,8 @@ const useCampaignForm = (initialCampaign) => {
     );
     touchTopics();
   };
+
+  const setRate = (rateRub) => updateField('rateRub', rateRub);
 
   const setViewRegion = (region) => updateField('viewRegion', region);
   const setPaymentModel = (model) => updateField('paymentModel', model);
@@ -420,6 +421,7 @@ const useCampaignForm = (initialCampaign) => {
     savedBudgetKopecks,
     setField,
     setMoneyField,
+    setRate,
     fillAvailableBudget,
     setIntField,
     togglePlatform,
