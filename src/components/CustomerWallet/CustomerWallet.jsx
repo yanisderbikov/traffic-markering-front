@@ -6,6 +6,7 @@ import OperationRows from '../shared/OperationRows/OperationRows';
 import Field from '../shared/Field/Field';
 import FieldError from '../shared/FieldError/FieldError';
 import Icon from '../shared/Icon/Icon';
+import ManagerLink from '../shared/ManagerLink/ManagerLink';
 import { errorMessage } from '../../shared/auth';
 import { formatPercent, formatRubInput, formatRubles, rubToKopecks } from '../../shared/money';
 import { formatDate } from '../../shared/dictionaries';
@@ -213,7 +214,7 @@ const CustomerWallet = () => {
           )}
           {!loading && !topUpAvailable && (
             <p className={ui.hintWarn}>
-              Адрес для пополнения ещё не настроен — напишите менеджеру финансов.
+              Адрес для пополнения ещё не настроен — напишите <ManagerLink />.
             </p>
           )}
         </form>
