@@ -397,8 +397,54 @@
 }
 
 .photoEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
   font-size: 0.74rem;
-  color: var(--color-faint);
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.photoDrop {
+  position: relative;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.photoDrop:hover,
+.photoDrop:focus-within {
+  border-color: var(--color-ink);
+}
+
+.photoDropBusy {
+  cursor: progress;
+}
+
+.photoPlus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-ink);
+}
+
+.photoBadge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .photoControls {
@@ -818,6 +864,36 @@
   grid-template-columns: minmax(0, 1fr) minmax(96px, 140px) auto;
   gap: 8px;
   align-items: center;
+}
+
+.contentRateName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.contentRateName > span {
+  margin-top: 0;
+}
+
+.averageDiff {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.recommendedRate {
+  margin-left: 8px;
+}
+
+.contentRateName .averageDiff,
+.contentRateName .recommendedRate {
+  margin-left: 0;
 }
 
 .contentRates + button {
