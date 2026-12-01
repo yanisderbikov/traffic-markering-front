@@ -11,10 +11,22 @@ import styles from './CampaignCard.module.css';
 import { campaignRateLabel, hasContentRates } from '../../../shared/contentRates';
 
 export const budgetProgress = (campaign) => {
+  // Гостю бэк отдаёт только остаток: общего бюджета и потраченного нет — исчерпанность по остатку
+  if (campaign?.budgetKopecks == null && campaign?.remainingKopecks != null) {
+    const remaining = Math.max(0, Number(campaign.remainingKopecks) || 0);
+    return { known: false, budget: 0, spent: 0, percent: 0, remaining, exhausted: remaining <= 0 };
+  }
   const budget = Math.max(0, Number(campaign?.budgetKopecks) || 0);
   const spent = Math.min(budget, Math.max(0, Number(campaign?.spentKopecks) || 0));
   const percent = budget > 0 ? Math.round((spent / budget) * 100) : 0;
-  return { budget, spent, percent, exhausted: budget > 0 && spent >= budget };
+  return {
+    known: true,
+    budget,
+    spent,
+    percent,
+    remaining: Math.max(0, budget - spent),
+    exhausted: budget > 0 && spent >= budget,
+  };
 };
 
 export const campaignAvailability = (campaign) => {
@@ -50,7 +62,7 @@ const CampaignCard = ({ campaign, application, to, index }) => {
   const target = to || `/campaigns/${campaign.publicId}`;
   const platforms = Array.isArray(campaign.platforms) ? campaign.platforms : [];
   const region = campaign.viewRegion || DEFAULT_VIEW_REGION;
-  const { budget, spent, percent } = budgetProgress(campaign);
+  const { known, budget, spent, percent, remaining } = budgetProgress(campaign);
   const availability = campaignAvailability(campaign);
 
   return (
@@ -98,15 +110,23 @@ const CampaignCard = ({ campaign, application, to, index }) => {
           </span>
         </p>
 
-        <div className={styles.budget}>
-          <span className={styles.budgetText}>
-            {formatRubles(spent)} из {formatRubles(budget)} выплачено
-          </span>
-          <span className={styles.budgetPercent}>{percent}%</span>
-        </div>
-        <div className={styles.track} aria-hidden="true">
-          <div className={styles.fill} style={{ width: `${percent}%` }} />
-        </div>
+        {known ? (
+          <>
+            <div className={styles.budget}>
+              <span className={styles.budgetText}>
+                {formatRubles(spent)} из {formatRubles(budget)} выплачено
+              </span>
+              <span className={styles.budgetPercent}>{percent}%</span>
+            </div>
+            <div className={styles.track} aria-hidden="true">
+              <div className={styles.fill} style={{ width: `${percent}%` }} />
+            </div>
+          </>
+        ) : (
+          <div className={styles.budget}>
+            <span className={styles.budgetText}>Осталось в бюджете {formatRubles(remaining)}</span>
+          </div>
+        )}
 
         <p className={styles.footer}>
           <span className={availability.open ? styles.open : styles.closed}>
