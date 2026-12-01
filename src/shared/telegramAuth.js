@@ -71,17 +71,18 @@ export const attachPendingTelegram = async () => {
   return attachTelegram(pending.secret, pending.telegram);
 };
 
-/** Итог attachTelegram — тостом. Отказ не выкидывает из кабинета: подсказываем, где привязать вручную */
+/** Итог attachTelegram — тостом. Отказ не выкидывает из кабинета: подсказываем, где в профиле управлять Telegram */
 export const announceTelegramAttach = (result) => {
   if (!result) return;
   if (result.telegram) {
     toast.success(`Telegram ${result.telegram} привязан — теперь можно входить через него`);
     return;
   }
-  const hint =
-    result.status === 409
-      ? 'Вход выполнен. Отвязать старый Telegram и привязать новый можно в профиле, в разделе «Вход и уведомления».'
-      : 'Вход выполнен. Привязать Telegram можно в профиле, в разделе «Вход и уведомления».';
+  // Сервер обычно сам говорит, что сделать в профиле — тогда только называем раздел, без повтора.
+  // Не «привяжите»: у учётки уже может быть другой Telegram, и в профиле будет «Отвязать», а не «Привязать»
+  const hint = /профил/i.test(result.error || '')
+    ? 'Вход выполнен. Раздел профиля — «Вход и уведомления».'
+    : 'Вход выполнен. Управлять Telegram можно в профиле, в разделе «Вход и уведомления».';
   toast.error(`${result.error} ${hint}`, { duration: 10000 });
 };
 

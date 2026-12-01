@@ -34,15 +34,23 @@ const MiniAppLogin = ({ children }) => {
   const started = useRef(false);
   const initData = webApp()?.initData || '';
 
-  const finish = useCallback(
-    (result) => {
-      applyAuth(result.auth);
-      const target = startPath(result.startParam);
+  // В кабинет: на страницу из ссылки t.me/бот/app?startapp=…, а со входных страниц — в /app
+  const enter = useCallback(
+    (startParam) => {
+      const target = startPath(startParam);
       if (target) navigate(target, { replace: true });
       else if (ENTRY_PATHS.has(location.pathname)) navigate('/app', { replace: true });
       setState({ status: 'ready' });
     },
     [navigate, location.pathname]
+  );
+
+  const finish = useCallback(
+    (result) => {
+      applyAuth(result.auth);
+      enter(result.startParam);
+    },
+    [enter]
   );
 
   useEffect(() => {
@@ -85,11 +93,20 @@ const MiniAppLogin = ({ children }) => {
           // Уже вошли по почте в этом окне — привязываем сразу и входим заново уже через Telegram
           const attached = await attachTelegram(result.secret, result.telegram);
           if (attached.status === 409) {
-            // К аккаунту привязан другой Telegram — повтор не поможет. Пускаем в кабинет по входу через почту:
-            // отвязать старый Telegram можно в профиле, об этом скажет тост
+            // К аккаунту привязан другой Telegram — повтор не поможет
+            if (session.user?.telegramOnly) {
+              // Учётка без почты: её Telegram не отвязать, а пускать в неё из чужого Telegram незачем.
+              // Остаёмся на выборе — здесь можно создать свой аккаунт
+              toast.error(
+                `В аккаунт «${session.user.name}» входят через другой Telegram, этот к нему не привязать. ` +
+                  'Создайте новый аккаунт или откройте приложение из того Telegram.',
+                { duration: 10000 }
+              );
+              return;
+            }
+            // Вошли по почте — пускаем в кабинет, отвязать старый Telegram можно в профиле, об этом скажет тост
             announceTelegramAttach(attached);
-            setState({ status: 'ready' });
-            if (ENTRY_PATHS.has(location.pathname)) navigate('/app', { replace: true });
+            enter(result.startParam);
             return;
           }
           if (attached.error) throw new Error(attached.error);
