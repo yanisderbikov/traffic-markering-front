@@ -7,8 +7,7 @@ import { formatDate } from '../../../shared/dictionaries';
 import { formatDay } from '../../../shared/dates';
 import { formatRubles, formatViews } from '../../../shared/money';
 import { PLACEMENT_CHIP } from '../../../shared/placement';
-import { isRateLimited, RATE_LIMIT_COOLDOWN_SECONDS, useCooldown } from '../../../shared/useCooldown';
-import { formatCountdown } from '../../../shared/useCountdown';
+import { useRateLimitCooldown } from '../../../shared/useCooldown';
 import ui from '../../../shared/ui.module.css';
 import styles from './Placement.module.css';
 
@@ -68,7 +67,7 @@ const PlacementReview = ({ application, onChanged }) => {
   const placement = application.placement;
   const [busy, setBusy] = useState(null);
   const [rejecting, setRejecting] = useState(null);
-  const recheckCooldown = useCooldown();
+  const recheckCooldown = useRateLimitCooldown();
   if (!placement) return null;
 
   const live = application.status !== 'IN_PROGRESS' && application.status !== 'REJECTED';
@@ -84,7 +83,7 @@ const PlacementReview = ({ application, onChanged }) => {
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось сохранить решение'));
       // 429 отдаёт только проверка профиля: повтор — по кнопке, когда пройдёт пауза
-      if (isRateLimited(err)) recheckCooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
+      recheckCooldown.trip(err);
     } finally {
       setBusy(null);
     }
@@ -146,7 +145,7 @@ const PlacementReview = ({ application, onChanged }) => {
                       {busy === 'check'
                         ? 'Проверяем…'
                         : recheckCooldown.active
-                          ? `Проверить через ${formatCountdown(recheckCooldown.secondsLeft * 1000)}`
+                          ? recheckCooldown.wait('Проверить')
                           : 'Проверить профиль'}
                     </button>
                   )}

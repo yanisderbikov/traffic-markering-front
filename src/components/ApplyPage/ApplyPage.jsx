@@ -18,8 +18,7 @@ import {
 } from '../../shared/viewRegion';
 import { detectPlatform, videoLinkError } from '../../shared/video';
 import { errorMessage } from '../../shared/auth';
-import { isRateLimited, RATE_LIMIT_COOLDOWN_SECONDS, useCooldown } from '../../shared/useCooldown';
-import { formatCountdown } from '../../shared/useCountdown';
+import { useRateLimitCooldown } from '../../shared/useCooldown';
 import { isSnapshot, rateRange, workRates } from '../../shared/placement';
 import { campaignRateLabel, hasContentRates } from '../../shared/contentRates';
 import ContentTopicPicker from '../shared/ContentTopicPicker/ContentTopicPicker';
@@ -93,7 +92,9 @@ const ApplyPage = () => {
   const [confirming, setConfirming] = useState(false);
   const [accounts, setAccounts] = useState(null);
   const [workInProgress, setWorkInProgress] = useState(null);
-  const sendCooldown = useCooldown();
+  // Пока список работ не пришёл, неизвестно, брал ли креатор оффер: от этого зависят и блокировка, и запрос подачи
+  const [workLoaded, setWorkLoaded] = useState(false);
+  const sendCooldown = useRateLimitCooldown();
 
   const authorized = apiClient.hasLiveToken();
   const role = authorized ? apiClient.getJwtMetadata()?.role : null;
@@ -116,6 +117,16 @@ const ApplyPage = () => {
     }
   }, [publicId]);
 
+  // После 409 карточку обновляем тихо: при сбое остаётся прежняя, а текст ошибки — под формой
+  const refreshCampaign = useCallback(async () => {
+    try {
+      const res = await apiClient.api.boardCampaign(publicId);
+      setCampaign(res.data);
+    } catch {
+      // прежняя карточка остаётся
+    }
+  }, [publicId]);
+
   useEffect(() => {
     if (!isCreator) return;
     loadCampaign();
@@ -132,7 +143,8 @@ const ApplyPage = () => {
             null
         );
       })
-      .catch(() => setWorkInProgress(null));
+      .catch(() => setWorkInProgress(null))
+      .finally(() => setWorkLoaded(true));
   }, [isCreator, publicId]);
 
   useEffect(() => {
@@ -216,9 +228,9 @@ const ApplyPage = () => {
       if (linkError) setVideoUrlError(linkError);
       else setFormError(errorMessage(err, 'Не удалось отправить ролик'));
       // Лимит проверок роликов: повтор — только по кнопке после паузы
-      if (isRateLimited(err)) sendCooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
+      sendCooldown.trip(err);
       // Например, бюджет исчерпан: свежая карточка закроет приём новых откликов
-      if (err?.response?.status === 409) loadCampaign();
+      if (err?.response?.status === 409) refreshCampaign();
     } finally {
       setSending(false);
       setConfirming(false);
@@ -261,7 +273,7 @@ const ApplyPage = () => {
         <Icon name="arrowLeft" size={16} /> К офферу
       </Link>
 
-      {loading ? (
+      {loading || !workLoaded ? (
         <ApplySkeleton />
       ) : pageError ? (
         <p className={ui.errorBanner}>{pageError}</p>
@@ -288,8 +300,8 @@ const ApplyPage = () => {
                 campaign={campaign}
                 workInProgress={workInProgress}
                 onWorkChange={setWorkInProgress}
-                onCampaignStale={loadCampaign}
-                inactive={inactive}
+                onCampaignStale={refreshCampaign}
+                locked={locked}
                 accounts={accounts}
               />
             ) : (
@@ -369,7 +381,8 @@ const ApplyPage = () => {
                 </span>
               </div>
 
-              {formError && <p className={ui.errorText}>{formError}</p>}
+              {/* Отказ «бюджет исчерпан» уже объясняет плашка сверху — не повторяем его под формой */}
+              {formError && !closedForNew && <p className={ui.errorText}>{formError}</p>}
 
               <div className={styles.actions}>
                 <button
@@ -380,7 +393,7 @@ const ApplyPage = () => {
                   {sending
                     ? 'Отправка…'
                     : sendCooldown.active
-                      ? `Отправить через ${formatCountdown(sendCooldown.secondsLeft * 1000)}`
+                      ? sendCooldown.wait('Отправить')
                       : 'Отправить ролик'}
                 </button>
                 <Link

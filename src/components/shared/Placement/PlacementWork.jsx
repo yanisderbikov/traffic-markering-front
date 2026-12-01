@@ -6,8 +6,7 @@ import PlacementMaterials from './PlacementMaterials';
 import { PartFacts, PlacementSummary } from './PlacementReview';
 import { errorMessage } from '../../../shared/auth';
 import { PLACEMENT_CHIP } from '../../../shared/placement';
-import { isRateLimited, RATE_LIMIT_COOLDOWN_SECONDS, useCooldown } from '../../../shared/useCooldown';
-import { formatCountdown } from '../../../shared/useCountdown';
+import { useRateLimitCooldown } from '../../../shared/useCooldown';
 import ui from '../../../shared/ui.module.css';
 import styles from './Placement.module.css';
 
@@ -32,7 +31,7 @@ const FixForm = ({ application, part, onDone, onCancel, cooldown }) => {
       await onDone();
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось отправить исправление'));
-      if (isRateLimited(err)) cooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
+      cooldown.trip(err);
     } finally {
       setSending(false);
     }
@@ -72,7 +71,7 @@ const FixForm = ({ application, part, onDone, onCancel, cooldown }) => {
           {sending
             ? 'Отправляем…'
             : waiting
-              ? `Отправить через ${formatCountdown(cooldown.secondsLeft * 1000)}`
+              ? cooldown.wait('Отправить')
               : 'Отправить на проверку'}
         </button>
         <button type="button" className={`${ui.btnSecondary} ${ui.btnSmall}`} onClick={onCancel} disabled={sending}>
@@ -92,7 +91,7 @@ const PlacementWork = ({ application, onChanged }) => {
   const [fixing, setFixing] = useState(null);
   const [busy, setBusy] = useState(null);
   // Общая пауза для «Проверить снова» и исправления ссылки без файла: обе ходят в профиль, у обеих лимит раз в минуту
-  const linkCooldown = useCooldown();
+  const linkCooldown = useRateLimitCooldown();
   if (!placement) return null;
 
   const withLink = placement.link?.state && placement.link.state !== 'NOT_SELECTED';
@@ -123,7 +122,7 @@ const PlacementWork = ({ application, onChanged }) => {
       await onChanged?.();
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось проверить профиль'));
-      if (isRateLimited(err)) linkCooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
+      linkCooldown.trip(err);
     } finally {
       setBusy(null);
     }
@@ -182,7 +181,7 @@ const PlacementWork = ({ application, onChanged }) => {
                         {busy === 'check'
                           ? 'Проверяем…'
                           : linkCooldown.active
-                            ? `Проверить через ${formatCountdown(linkCooldown.secondsLeft * 1000)}`
+                            ? linkCooldown.wait('Проверить')
                             : 'Проверить снова'}
                       </button>
                     )}
