@@ -192,12 +192,15 @@ const OperationPage = ({ scope = 'earnings' }) => {
       return;
     }
     setBusy(true);
+    setActionError('');
     try {
       const res = await apiClient.api.rejectOperation(operationId, { reason: reason.trim() });
       setDetail(res.data);
       toast.success('Операция отклонена');
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось отклонить операцию'));
+      // Заявку успели отменить или зачислить — перечитываем, чтобы убрать кнопки, которые уже не сработают
+      if (isConflict(err)) load();
     } finally {
       setBusy(false);
     }
