@@ -46,6 +46,7 @@ const FinancePayouts = () => {
     [rows]
   );
   const pendingCount = rows.filter((row) => row.status === 'PENDING').length;
+  const freeCount = rows.filter((row) => row.status === 'PENDING' && !row.processedByName).length;
 
   return (
     <div className={ui.page}>
@@ -57,7 +58,9 @@ const FinancePayouts = () => {
             {loading ? (
               <Skeleton width="min(20rem, 80%)" />
             ) : pendingCount ? (
-              `Ждут отправки: ${pendingCount} на ${formatRubles(pendingTotal)}.`
+              `Ждут отправки: ${pendingCount} на ${formatRubles(pendingTotal)}${
+                freeCount ? `, ещё не взяты в работу: ${freeCount}` : ''
+              }.`
             ) : (
               'Все заявки отправлены — новых пока нет.'
             )}

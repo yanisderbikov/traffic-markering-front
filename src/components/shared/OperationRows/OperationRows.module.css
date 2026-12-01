@@ -167,7 +167,20 @@ a.row:hover .title {
 
 .statusCell {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.taken {
+  max-width: 100%;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .status {
@@ -212,6 +225,27 @@ a.row:hover .title {
 .statusCancelled {
   background: var(--color-surface-alt);
   color: var(--color-muted);
+}
+
+.statusTaken {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  white-space: normal;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.moreNote {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  text-align: center;
 }
 
 @media (max-width: 900px) {
