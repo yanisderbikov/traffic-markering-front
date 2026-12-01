@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import apiClient from '../../apiClient';
-import OperationRows from '../shared/OperationRows/OperationRows';
+import React, { useMemo, useState } from 'react';
+import OperationRows, { LoadMoreRows } from '../shared/OperationRows/OperationRows';
+import useOperationPages from '../shared/OperationRows/useOperationPages';
 import Skeleton from '../shared/Skeleton/Skeleton';
-import { errorMessage } from '../../shared/auth';
 import { OPERATION_STATUS_LABELS, WALLET_TRANSACTION_LABELS } from '../../shared/dictionaries';
 import { financeOperationLink } from '../../shared/routes';
+import { pluralize } from '../../shared/requirements';
 import ui from '../../shared/ui.module.css';
 import styles from './FinanceOperations.module.css';
 
@@ -17,38 +17,21 @@ const matches = (row, query) =>
     .some((value) => value.toLowerCase().includes(query));
 
 const FinanceOperations = () => {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [pageError, setPageError] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [query, setQuery] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const res = await apiClient.api.financeOperations();
-      setRows(Array.isArray(res.data) ? res.data : []);
-      setPageError('');
-    } catch (err) {
-      setPageError(errorMessage(err, 'Не удалось загрузить операции'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { rows, loading, loadingMore, error, hasMore, loadMore } = useOperationPages({
+    type,
+    status,
+  });
 
   const normalizedQuery = query.trim().toLowerCase();
+  // Тип и статус фильтрует сервер, а поиск по имени — только среди уже загруженных строк
   const visible = useMemo(
-    () =>
-      rows
-        .filter((row) => !type || row.type === type)
-        .filter((row) => !status || row.status === status)
-        .filter((row) => !normalizedQuery || matches(row, normalizedQuery)),
-    [rows, type, status, normalizedQuery]
+    () => (normalizedQuery ? rows.filter((row) => matches(row, normalizedQuery)) : rows),
+    [rows, normalizedQuery]
   );
+  const loaded = `${rows.length} ${pluralize(rows.length, ['операция', 'операции', 'операций'])}`;
 
   return (
     <div className={ui.page}>
@@ -69,8 +52,8 @@ const FinanceOperations = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className={`${ui.input} ${styles.search}`}
-          placeholder="Имя, кампания, адрес"
-          aria-label="Поиск по имени, кампании или адресу"
+          placeholder="Имя, кампания, адрес — среди загруженных"
+          aria-label="Поиск по имени, кампании или адресу среди загруженных операций"
         />
         <select
           value={type}
@@ -99,7 +82,13 @@ const FinanceOperations = () => {
           ))}
         </select>
         <span className={styles.count}>
-          {loading ? <Skeleton width="6ch" /> : `${visible.length} из ${rows.length}`}
+          {loading ? (
+            <Skeleton width="6ch" />
+          ) : normalizedQuery ? (
+            `найдено ${visible.length} среди загруженных ${rows.length}`
+          ) : (
+            `${loaded}${hasMore ? ' · есть ещё' : ''}`
+          )}
         </span>
       </div>
 
@@ -107,10 +96,26 @@ const FinanceOperations = () => {
         <OperationRows
           rows={visible}
           loading={loading}
-          error={pageError}
+          error={error}
           linkFor={financeOperationLink}
-          emptyText="Операций с такими условиями нет."
+          emptyText={
+            normalizedQuery && hasMore
+              ? 'Среди загруженных операций совпадений нет.'
+              : 'Операций с такими условиями нет.'
+          }
         />
+        {!loading && !error && (
+          <LoadMoreRows
+            hasMore={hasMore}
+            loading={loadingMore}
+            onClick={loadMore}
+            note={
+              normalizedQuery
+                ? 'Поиск по имени идёт только по загруженным строкам — загрузите ещё, чтобы искать дальше.'
+                : null
+            }
+          />
+        )}
       </section>
     </div>
   );
