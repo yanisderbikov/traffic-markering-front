@@ -167,6 +167,8 @@ const Register = () => {
       } else {
         setError(message);
       }
+      // Лимит писем: текст сервера показываем как есть, а повторную отправку снова придерживаем
+      if (err?.response?.status === 429) cooldown.start();
     } finally {
       setLoading(false);
     }

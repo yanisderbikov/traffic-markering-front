@@ -3,10 +3,13 @@ import toast from 'react-hot-toast';
 import { useSession } from '../../shared/session';
 import { errorMessage } from '../../shared/auth';
 import { applyAuth, telegramAuthApi } from '../../shared/telegramAuth';
+import { useCooldown } from '../../shared/useCooldown';
 import { validateEmail } from '../../shared/validation';
 import ui from '../../shared/ui.module.css';
 import styles from './LoginSettings.module.css';
 import TelegramConnect from './TelegramConnect';
+
+const pad = (n) => String(n).padStart(2, '0');
 
 /**
  * Способы входа. Учётка из Telegram живёт без почты — здесь к ней добавляют почту,
@@ -19,6 +22,7 @@ const LoginSettings = () => {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const cooldown = useCooldown();
 
   if (!user) return null;
 
@@ -33,9 +37,13 @@ const LoginSettings = () => {
     try {
       await telegramAuthApi.addEmail(email.trim());
       setSent(true);
+      setCode('');
+      cooldown.start();
       toast.success('Код отправлен на почту');
     } catch (err) {
       setError(errorMessage(err, 'Не удалось отправить код'));
+      // Лимит писем: текст сервера показываем как есть, а повторную отправку снова придерживаем
+      if (err?.response?.status === 429) cooldown.start();
     } finally {
       setBusy(false);
     }
@@ -106,6 +114,13 @@ const LoginSettings = () => {
                 <button type="submit" className={ui.btnPrimary} disabled={busy || (sent && code.length < 6)}>
                   {sent ? 'Подтвердить' : 'Получить код'}
                 </button>
+                {sent && (
+                  <button type="button" className={ui.btnGhost} disabled={busy || cooldown.active} onClick={send}>
+                    {cooldown.active
+                      ? `Отправить код ещё раз через 00:${pad(cooldown.secondsLeft)}`
+                      : 'Отправить код ещё раз'}
+                  </button>
+                )}
                 {sent && (
                   <button
                     type="button"
