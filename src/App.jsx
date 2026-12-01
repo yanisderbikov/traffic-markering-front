@@ -45,6 +45,7 @@ import DocumentPage from './components/Info/DocumentPage';
 // динамические шаблоны ниже, — 404 (и такие страницы закрываем от индексации).
 const KNOWN_PATHS = new Set([
   '/',
+  '/welcome',
   '/adv',
   '/creator',
   '/board',
@@ -90,7 +91,13 @@ const DYNAMIC_PATHS = [
 
 // Заголовок и описание вкладки по пути. Ключ — уже нормализованный pathname.
 const PAGE_SEO = {
+  // Главная для гостя — доска офферов: смотреть можно без входа, откликаться — после
   '/': {
+    title: 'офферы — offer',
+    description:
+      'Открытые офферы на рекламные интеграции: ставка за 1000 просмотров и остаток бюджета. Берите оффер в работу и зарабатывайте на просмотрах.',
+  },
+  '/welcome': {
     title: 'offer — монетизируй охваты',
     description:
       'Бренды покупают измеримый охват, креаторы создают контент и зарабатывают на просмотрах. Прозрачные ставки, понятный бюджет.',
@@ -204,11 +211,21 @@ function App() {
       <Routes>
         <Route
           path="/"
-          element={apiClient.hasLiveToken() ? <Navigate to="/app" replace /> : <Landing />}
+          element={apiClient.hasLiveToken() ? <Navigate to="/app" replace /> : <Board />}
         />
+        <Route path="/welcome" element={<Landing />} />
         <Route path="/adv" element={<AdvLanding />} />
         <Route path="/creator" element={<CreatorLanding />} />
-        <Route path="/board" element={<Board />} />
+        {/* Старый адрес доски: гостя ведём на главную, где теперь доска, вошедшего — в кабинет */}
+        <Route
+          path="/board"
+          element={
+            <Navigate
+              to={{ pathname: apiClient.hasLiveToken() ? '/app/board' : '/', search: location.search }}
+              replace
+            />
+          }
+        />
         <Route element={<ShellSwitch />}>
           <Route path="/campaigns/:publicId" element={<CampaignPage />} />
           <Route path="/campaigns/:publicId/apply" element={<ApplyPage />} />
