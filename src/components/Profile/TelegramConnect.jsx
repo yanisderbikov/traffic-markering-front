@@ -65,7 +65,7 @@ const TelegramConnect = ({ telegramOnly }) => {
     };
   }, [needsLink]);
 
-  // После Start в боте статус подтягивается сам
+  // После «Привязать» в боте статус подтягивается сам
   useEffect(() => {
     if (!waiting) return undefined;
     const check = () =>
@@ -143,7 +143,11 @@ const TelegramConnect = ({ telegramOnly }) => {
               </button>
             )}
           </div>
-          {waiting && <p className={ui.muted}>Нажмите Start в боте — статус обновится сам.</p>}
+          {waiting && (
+            <p className={ui.muted}>
+              В боте нажмите Start и подтвердите привязку кнопкой «Привязать» — статус обновится сам.
+            </p>
+          )}
         </>
       )}
     </div>
