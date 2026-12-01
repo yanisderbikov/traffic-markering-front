@@ -11,6 +11,8 @@ import {
   MATERIAL_MAX_BYTES,
   PHOTO_MAX_BYTES,
   PHOTO_TYPES,
+  SUBMITTED_STATUSES,
+  checksLaunchTerms,
   formFromCampaign,
   findTopic,
   recommendedRateInput,
@@ -18,6 +20,7 @@ import {
   normalizeLink,
   sameValue,
   suggestedRateInput,
+  tightenedTerms,
   topicFromCampaign,
   validateCampaign,
   isTopicSelected,
@@ -26,7 +29,8 @@ import {
   withContentRates,
 } from './campaignForm';
 
-const useCampaignForm = (initialCampaign) => {
+// targetStatus — статус, который заказчик выбрал в форме: по нему решаем, нужны ли минимум бюджета и доля порога
+const useCampaignForm = (initialCampaign, targetStatus) => {
   const [campaign, setCampaign] = useState(initialCampaign);
   const [form, setForm] = useState(() => formFromCampaign(initialCampaign));
   const [savedForm, setSavedForm] = useState(() => formFromCampaign(initialCampaign));
@@ -44,6 +48,7 @@ const useCampaignForm = (initialCampaign) => {
   const [benchmarks, setBenchmarks] = useState(null);
   const [benchmarksLoading, setBenchmarksLoading] = useState(true);
   const [pickedTopics, setPickedTopics] = useState([]);
+  const [termsLocked, setTermsLocked] = useState(false);
   const ratePrefilled = useRef(false);
   const ownsWallet = apiClient.getJwtMetadata()?.role === 'CUSTOMER';
 
@@ -69,6 +74,24 @@ const useCampaignForm = (initialCampaign) => {
       .catch(() => setBenchmarks(null))
       .finally(() => setBenchmarksLoading(false));
   }, []);
+
+  // Поданные ролики запрещают ужесточать условия оплаты. Без откликов запрос не нужен; не загрузились —
+  // полагаемся на 409 сервера, его текст покажем при сохранении
+  useEffect(() => {
+    if (!(initialCampaign.applicationsCount > 0)) return undefined;
+    let cancelled = false;
+    apiClient.api
+      .campaignApplications(initialCampaign.id)
+      .then((res) => {
+        if (cancelled) return;
+        const rows = Array.isArray(res.data) ? res.data : [];
+        setTermsLocked(rows.some((row) => SUBMITTED_STATUSES.includes(row.status)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCampaign.id, initialCampaign.applicationsCount]);
 
   useEffect(() => {
     if (!photoPreview.startsWith('blob:')) return undefined;
@@ -314,9 +337,9 @@ const useCampaignForm = (initialCampaign) => {
     updateField('budgetRub', formatRubInput(kopecksToRub(availableKopecks)));
   };
 
-  const budgetError = (budgetKopecks) => {
+  const budgetError = (budgetKopecks, enforceMinimum) => {
     const minBudgetKopecks = benchmarks?.minBudgetKopecks ?? 0;
-    if (budgetKopecks < minBudgetKopecks) {
+    if (enforceMinimum && budgetKopecks < minBudgetKopecks) {
       return `Минимальный бюджет — ${formatRubles(minBudgetKopecks)}`;
     }
     if (budgetKopecks < spentKopecks) {
@@ -329,17 +352,32 @@ const useCampaignForm = (initialCampaign) => {
   };
 
   const maxPayoutPercent = benchmarks?.maxPayoutBudgetPercent ?? null;
+  const launchTerms = checksLaunchTerms(targetStatus || campaign.status);
 
-  const applySaved = (saved) => {
+  const validationChecks = (status) => {
+    const enforced = checksLaunchTerms(status || targetStatus || campaign.status);
+    return {
+      budgetError: (budgetKopecks) => budgetError(budgetKopecks, enforced),
+      maxPayoutPercent: enforced ? maxPayoutPercent : null,
+      tightened: termsLocked ? tightenedTerms(form, campaign) : [],
+    };
+  };
+
+  // keepFields — поля, которые не сохранялись: правка в них остаётся в форме несохранённой
+  const applySaved = (saved, keepFields = []) => {
     const filled = formFromCampaign(saved);
     setCampaign(saved);
-    setForm(filled);
+    setForm((prev) =>
+      keepFields.length > 0
+        ? { ...filled, ...Object.fromEntries(keepFields.map((field) => [field, prev[field]])) }
+        : filled
+    );
     setSavedForm(filled);
     setPhotoPreview(saved.photoUrl || '');
     setSavedAt(new Date());
   };
 
-  const persist = async (nextForm, status) => {
+  const persist = async (nextForm, status, { notify = false, keepFields } = {}) => {
     const changed = FORM_FIELDS.some((key) => !sameValue(nextForm[key], savedForm[key]));
     const changesStatus = Boolean(status) && status !== campaign.status;
     if (!changed && !changesStatus) {
@@ -352,18 +390,27 @@ const useCampaignForm = (initialCampaign) => {
     try {
       let saved = campaign;
       if (changed) {
-        const res = await apiClient.api.updateCampaign(campaign.id, formToRequest(nextForm));
+        // Пауза и завершение уходят вместе с правкой: бэк проверяет бюджет по статусу из запроса, и сниженный
+        // до начисленного бюджет не упрётся в минимум ещё активного объявления. Запуск — по-прежнему отдельно,
+        // после сохранения: он проверяет уже сохранённые условия
+        const inlineStatus = changesStatus && status !== 'ACTIVE' ? { status } : {};
+        const res = await apiClient.api.updateCampaign(campaign.id, {
+          ...formToRequest(nextForm),
+          ...inlineStatus,
+        });
         saved = res.data;
       }
-      if (changesStatus) {
+      if (changesStatus && saved.status !== status) {
         const res = await apiClient.api.updateCampaignStatus(campaign.id, { status });
         saved = res.data;
       }
-      applySaved(saved);
+      applySaved(saved, keepFields);
       if (changed) loadWallet();
       return saved;
     } catch (err) {
-      setError(errorMessage(err, 'Не удалось сохранить кампанию'));
+      const message = errorMessage(err, 'Не удалось сохранить кампанию');
+      setError(message);
+      if (notify) toast.error(message);
       return null;
     } finally {
       setSaving(false);
@@ -371,7 +418,7 @@ const useCampaignForm = (initialCampaign) => {
   };
 
   const save = async ({ fields = FORM_FIELDS, requireFilled = false, status } = {}) => {
-    const nextErrors = validateCampaign(form, fields, { requireFilled, budgetError, maxPayoutPercent });
+    const nextErrors = validateCampaign(form, fields, { requireFilled, ...validationChecks(status) });
     setErrors((prev) => ({ ...prev, ...nextErrors }));
     if (hasErrors(nextErrors)) {
       setError('Проверьте выделенные поля');
@@ -381,16 +428,13 @@ const useCampaignForm = (initialCampaign) => {
   };
 
   const saveValidFields = async () => {
-    const fieldErrors = validateCampaign(form, FORM_FIELDS, {
-      requireFilled: false,
-      budgetError,
-      maxPayoutPercent,
-    });
+    // Невалидные и ужесточённые поля остаются в форме, а сохраняется всё остальное
+    const fieldErrors = validateCampaign(form, FORM_FIELDS, { requireFilled: false, ...validationChecks() });
     const skippedFields = FORM_FIELDS.filter((field) => fieldErrors[field]);
     const validForm = Object.fromEntries(
       FORM_FIELDS.map((field) => [field, skippedFields.includes(field) ? savedForm[field] : form[field]])
     );
-    const saved = await persist(validForm);
+    const saved = await persist(validForm, undefined, { notify: true, keepFields: skippedFields });
     return saved && { saved, skippedFields };
   };
 
@@ -419,6 +463,9 @@ const useCampaignForm = (initialCampaign) => {
     selectedTopics,
     availableKopecks,
     savedBudgetKopecks,
+    spentKopecks,
+    launchTerms,
+    termsLocked,
     setField,
     setMoneyField,
     setRate,
