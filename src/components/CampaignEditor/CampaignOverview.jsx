@@ -448,7 +448,8 @@ const CampaignOverview = ({ campaign, onReload }) => {
                       {application.status === 'REJECTED' && !isAdmin && (
                         <p className={ui.hint}>
                           Отклонённый ролик не вернуть в оплату. Если отклонили по ошибке, напишите в
-                          поддержку.
+                          поддержку и приложите ссылку на эту страницу — по ней поддержка найдёт
+                          ролик и вернёт его в оплату.
                         </p>
                       )}
                       {application.status !== 'REJECTED' && creditedOf(application) > 0 && (

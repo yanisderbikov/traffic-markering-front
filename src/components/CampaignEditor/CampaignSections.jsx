@@ -724,9 +724,10 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
     {hasContentRates(form) && <ContentRatesField editor={editor} snapshot={snapshot} />}
     {termsLocked && (
       <p className={ui.hintWarn}>
-        {LOOSEN_ONLY_HINT}: по объявлению уже поданы ролики. Порог оплаты и порог вывода можно только
-        снизить, потолок за ролик — только поднять или убрать. Для более строгих условий запустите
-        новое объявление.
+        {LOOSEN_ONLY_HINT}: по объявлению уже поданы ролики. Порог оплаты в просмотрах
+        {campaign.minPaidViews > 0 ? ` (сейчас ${formatViews(campaign.minPaidViews)})` : ''} и порог
+        вывода можно только снизить, потолок за ролик — только поднять или убрать. Для более строгих
+        условий запустите новое объявление.
       </p>
     )}
     <div className={styles.fieldGrid}>

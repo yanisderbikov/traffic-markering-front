@@ -167,8 +167,9 @@ const CampaignPage = () => {
       navigate('/app/applications');
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось взять оффер в работу'));
-      // 409 — оффер больше не принимает отклики (например, кончился бюджет): обновляем карточку, кнопка заблокируется
-      if (err?.response?.status === 409) loadCampaign();
+      // Оффер мог закрыться, пока страница открыта: 409 — кончился бюджет, 400 — пауза или истёк срок приёма.
+      // Обновляем карточку — кнопка заблокируется
+      if ([400, 409].includes(err?.response?.status)) loadCampaign();
     } finally {
       setTaking(false);
     }
