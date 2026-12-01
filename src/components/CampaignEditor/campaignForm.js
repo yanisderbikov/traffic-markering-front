@@ -1,4 +1,4 @@
-import { DEFAULT_VIEW_REGION, VIEW_REGIONS } from '../../shared/viewRegion';
+import { DEFAULT_VIEW_REGION, VIEW_REGIONS, isWorldRegion } from '../../shared/viewRegion';
 import {
   formatIntInput,
   formatRubInput,
@@ -266,14 +266,75 @@ const formatError = (form, field, { budgetError, maxPayoutPercent }) => {
   }
 };
 
-export const validateCampaign = (form, fields, { requireFilled, ...checks }) =>
+export const validateCampaign = (form, fields, { requireFilled, tightened = [], ...checks }) =>
   Object.fromEntries(
     fields.map((field) => {
       const rule = REQUIRED[field];
       if (requireFilled && rule && !rule.filled(form)) return [field, rule.message];
-      return [field, formatError(form, field, checks)];
+      const formatMessage = formatError(form, field, checks);
+      if (formatMessage) return [field, formatMessage];
+      return [field, tightened.includes(field) ? tightenedError(field) : ''];
     })
   );
+
+// Минимум бюджета и доля порога вывода — условия работы объявления: их проверяем у черновика и при запуске.
+// На паузе и после завершения бюджет можно опустить до начисленного — остаток вернётся в кошелёк
+const LAUNCH_TERMS_STATUSES = ['DRAFT', 'ACTIVE'];
+
+export const checksLaunchTerms = (status) => LAUNCH_TERMS_STATUSES.includes(status);
+
+// Статусы откликов с поданным роликом: по ним бэк не даёт ужесточать условия оплаты
+export const SUBMITTED_STATUSES = ['PENDING', 'APPROVED', 'COMPLETED'];
+
+export const LOOSEN_ONLY_HINT = 'Условия поданных роликов можно только смягчить';
+
+const LOOSEN_ONLY = {
+  minPaidRub: 'порог оплаты в просмотрах — только снизить или убрать',
+  minPayoutRub: 'порог вывода — только снизить',
+  maxRewardRub: 'потолок за ролик — только поднять или убрать',
+  viewRegion: 'регион — только расширить до всего мира',
+};
+
+const tightenedError = (field) => `${LOOSEN_ONLY_HINT}: ${LOOSEN_ONLY[field]}`;
+
+const kopecksOrZero = (value) => rubToKopecks(value) ?? 0;
+
+// Как requirePayTermsNotTightened на бэке: порог оплаты сравниваем в просмотрах — по новой ставке рубли
+// означают другое число просмотров. Рост просмотров, при котором порог в рублях остался в пределах рубля
+// от прежнего (округление поля, смена ставки), правкой порога не считается: бэк тогда оставит прежний порог
+const minPaidTightened = (form, campaign) => {
+  const views = minPaidViewsFor(form.minPaidRub, form.rateRub) ?? 0;
+  const savedViews = campaign.minPaidViews ?? 0;
+  if (views <= savedViews) return false;
+  const previousRate = campaign.ratePerThousandKopecks ?? 0;
+  const nextRate = rubToKopecks(form.rateRub) ?? 0;
+  if (savedViews <= 0 || previousRate <= 0 || nextRate <= 0) return true;
+  const thresholdKopecks = Math.ceil((savedViews * previousRate) / (1000 * 100)) * 100;
+  return views > Math.ceil((thresholdKopecks * 1000) / nextRate);
+};
+
+// Как на бэке: по поданным роликам нельзя поднять порог оплаты и порог вывода, ввести или снизить потолок
+// за ролик и сузить регион — это задним числом урезало бы оплату уже опубликованной рекламы
+export const tightenedTerms = (form, campaign) => {
+  const fields = [];
+  if (minPaidTightened(form, campaign)) fields.push('minPaidRub');
+  if (kopecksOrZero(form.minPayoutRub) > (campaign.minPayoutKopecks ?? 0)) fields.push('minPayoutRub');
+  const cap = rubToKopecks(form.maxRewardRub);
+  const savedCap = campaign.maxRewardPerVideoKopecks;
+  if (
+    campaign.paymentModel === 'SNAPSHOT' &&
+    isSnapshotForm(form) &&
+    cap != null &&
+    (savedCap == null || cap < savedCap)
+  ) {
+    fields.push('maxRewardRub');
+  }
+  const region = form.viewRegion || DEFAULT_VIEW_REGION;
+  if (region !== (campaign.viewRegion || DEFAULT_VIEW_REGION) && !isWorldRegion(region)) {
+    fields.push('viewRegion');
+  }
+  return fields;
+};
 
 const kopecksToInput = (kopecks) =>
   kopecks == null ? '' : formatRubInput(String(kopecksToRub(kopecks)));

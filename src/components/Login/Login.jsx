@@ -6,9 +6,8 @@ import CodeInput, { CODE_LENGTH } from '../shared/CodeInput/CodeInput';
 import FieldError from '../shared/FieldError/FieldError';
 import { clearFieldError, hasErrors, validateCode, validateEmail } from '../../shared/validation';
 import { useCooldown } from '../../shared/useCooldown';
-import toast from 'react-hot-toast';
 import { errorMessage, safeReturnPath, verifyCode } from '../../shared/auth';
-import { attachPendingTelegram, pendingTelegram } from '../../shared/telegramAuth';
+import { announceTelegramAttach, attachPendingTelegram, pendingTelegram } from '../../shared/telegramAuth';
 import TelegramLogin from '../shared/TelegramLogin/TelegramLogin';
 import ui from '../../shared/ui.module.css';
 import form from '../shared/AuthLayout/authForm.module.css';
@@ -25,7 +24,7 @@ const Login = () => {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const cooldown = useCooldown();
-  // Пришли из бота с «У меня есть аккаунт»: Telegram привяжется после входа по почте
+  // Пришли из бота с «У меня есть аккаунт»: после входа по почте привяжем Telegram, если у аккаунта нет другого
   const [waitingTelegram, setWaitingTelegram] = useState(() => pendingTelegram()?.telegram || null);
 
   const requestCode = async () => {
@@ -47,6 +46,8 @@ const Login = () => {
       } else {
         setError(message);
       }
+      // Лимит писем: текст сервера показываем как есть, а повторную отправку снова придерживаем
+      if (err?.response?.status === 429) cooldown.start();
     } finally {
       setLoading(false);
     }
@@ -61,8 +62,7 @@ const Login = () => {
     setError('');
     try {
       await verifyCode(email.trim(), code.trim());
-      const telegram = await attachPendingTelegram();
-      if (telegram) toast.success(`Telegram ${telegram} привязан — теперь можно входить через него`);
+      announceTelegramAttach(await attachPendingTelegram());
       navigate(safeReturnPath(searchParams.get('from')), { replace: true });
     } catch (err) {
       setError(errorMessage(err, 'Не удалось войти. Проверьте код.'));
@@ -100,7 +100,7 @@ const Login = () => {
         codeSent
           ? `Отправили код на ${email.trim()}. Он действует 10 минут.`
           : waitingTelegram
-            ? `Войдите по почте — Telegram ${waitingTelegram} привяжется к аккаунту.`
+            ? `Войдите по почте — привяжем Telegram ${waitingTelegram} к аккаунту, если к нему не привязан другой.`
             : 'Пришлём код для входа на почту или войдите через Telegram. Пароль не нужен.'
       }
       footer={

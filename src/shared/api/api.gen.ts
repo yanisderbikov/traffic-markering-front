@@ -10,6 +10,86 @@
  * ---------------------------------------------------------------
  */
 
+/** Список менеджеров модерации целиком: кого нет в списке — заявки ему больше не приходят */
+export interface ModeratorsUpdateRequestDTO {
+  /**
+   * Ники Telegram, можно с @; в одной строке — несколько через пробел или запятую
+   * @maxItems 500
+   * @minItems 0
+   * @example ["@ivan_moder","@maria_check"]
+   */
+  usernames: string[];
+}
+
+/** Менеджер модерации в Telegram */
+export interface ModeratorDTO {
+  /** Ник Telegram без @ */
+  username?: string;
+  /** false — убран из списка, остался ради истории */
+  enabled?: boolean;
+  /** Уже заходил в бота */
+  linked?: boolean;
+  /** Имя в Telegram */
+  displayName?: string;
+  /** Часы приёма, например «10:00–19:00 (UTC+3)» */
+  schedule?: string;
+  /** Активен: получает заявки в свои часы. Неактивен — выключился сам, выключил админ или пропустил заявки подряд */
+  active?: boolean;
+  /** Прямо сейчас может получать заявки */
+  available?: boolean;
+  /** Номер ролика, который сейчас у менеджера */
+  activeApplication?: string;
+  /**
+   * До когда заявка у менеджера, ISO-8601
+   * @format date-time
+   */
+  activeUntil?: string;
+  /**
+   * Принято за всё время
+   * @format int64
+   */
+  approved?: number;
+  /**
+   * Отклонено за всё время
+   * @format int64
+   */
+  rejected?: number;
+  /**
+   * Пропущено (время вышло) за всё время
+   * @format int64
+   */
+  missed?: number;
+  /**
+   * Решено за последние сутки
+   * @format int64
+   */
+  decidedLastDay?: number;
+  /**
+   * Последний раз писал боту или решал заявку
+   * @format date-time
+   */
+  lastSeenAt?: string;
+}
+
+/** Менеджеры модерации и состояние очереди */
+export interface ModeratorsDTO {
+  /** Бот модерации настроен (есть токен) */
+  botEnabled?: boolean;
+  /** Ник бота без @, куда заходят менеджеры */
+  botUsername?: string;
+  /**
+   * Сколько минут заявка висит у менеджера
+   * @format int32
+   */
+  holdMinutes?: number;
+  /**
+   * Роликов на модерации, которые ни у кого сейчас не висят
+   * @format int64
+   */
+  waiting?: number;
+  moderators?: ModeratorDTO[];
+}
+
 export interface StudioSettings {
   mode?: string;
   place?: string;
@@ -199,6 +279,31 @@ export interface AvatarDTO {
   avatarUrl?: string;
 }
 
+/** Тематика ролика со своей ставкой */
+export interface CampaignContentRateDTO {
+  /**
+   * Тематика ролика, как её назвал заказчик
+   * @minLength 0
+   * @maxLength 64
+   * @example "CS и Dota 2"
+   */
+  name: string;
+  /**
+   * Ставка за 1000 просмотров, в копейках
+   * @format int64
+   * @max 100000000
+   * @example 11500
+   */
+  ratePerThousandKopecks: number;
+  /**
+   * Код тематики из /api/campaigns/topics; если задан, название берётся из справочника. null — тематика названа от руки
+   * @minLength 0
+   * @maxLength 32
+   * @example "GAMING"
+   */
+  topicCode?: string;
+}
+
 /** Создание/обновление объявления. Черновик можно сохранять частично: пустые поля остаются незаполненными. Запустить объявление можно, только когда заполнены заголовок, описание, фотография, тематика, площадки, ставка, бюджет и порог вывода */
 export interface CampaignCreateUpdateRequestDTO {
   /**
@@ -217,25 +322,34 @@ export interface CampaignCreateUpdateRequestDTO {
    */
   photoKey?: string;
   /**
-   * Код тематики из /api/campaigns/topics; обязательна для запуска
+   * Код основной тематики из /api/campaigns/topics; обязательна для запуска. Если тематик несколько, это первая из contentRates
    * @example "TECH"
    */
   topic?: string;
   /**
    * Ставка за 1000 просмотров, в копейках; обязательна для запуска
    * @format int64
+   * @max 100000000
    * @example 35000
    */
   ratePerThousandKopecks?: number;
   /**
+   * Несколько тематик со своими ставками: креатор при подаче выбирает тематику, ролик считается по её ставке. Пусто или null — одна ставка ratePerThousandKopecks на все ролики; если задано, ratePerThousandKopecks становится наибольшей из ставок
+   * @maxItems 20
+   * @minItems 0
+   */
+  contentRates?: CampaignContentRateDTO[];
+  /**
    * Выделенный бюджет, в копейках; обязателен для запуска
    * @format int64
+   * @max 1000000000000
    * @example 5000000
    */
   budgetKopecks?: number;
   /**
    * С какой накопленной по объявлению суммы креатор может выводить заработанное, в копейках; обязателен для запуска
    * @format int64
+   * @max 1000000000000
    * @example 300000
    */
   minPayoutKopecks?: number;
@@ -281,7 +395,7 @@ export interface CampaignCreateUpdateRequestDTO {
    */
   endsAt?: string;
   /**
-   * Как платить за просмотры: CONTINUOUS — по мере роста (по умолчанию), SNAPSHOT — «ссылка и промокод»: по снимку при подаче, база ставки плюс надбавки
+   * Как платить за просмотры: CONTINUOUS — за просмотры на момент подачи ролика (по умолчанию), SNAPSHOT — «ссылка и промокод»: по снимку при подаче, база ставки плюс надбавки
    * @example "SNAPSHOT"
    */
   paymentModel?: "CONTINUOUS" | "SNAPSHOT";
@@ -309,12 +423,14 @@ export interface CampaignCreateUpdateRequestDTO {
   /**
    * SNAPSHOT: надбавка к базовой ставке за ссылку в профиле, в копейках за 1000 просмотров; 0 или null — не предлагается
    * @format int64
+   * @max 100000000
    * @example 30000
    */
   linkBonusPerThousandKopecks?: number;
   /**
    * SNAPSHOT: надбавка к базовой ставке за промокод в закрепе, в копейках за 1000 просмотров; 0 или null — не предлагается
    * @format int64
+   * @max 100000000
    * @example 20000
    */
   promoBonusPerThousandKopecks?: number;
@@ -329,6 +445,7 @@ export interface CampaignCreateUpdateRequestDTO {
   /**
    * SNAPSHOT: потолок вознаграждения за один ролик, в копейках; null — без потолка
    * @format int64
+   * @max 1000000000000
    * @example 1000000
    */
   maxRewardPerVideoKopecks?: number;
@@ -412,10 +529,12 @@ export interface CampaignDTO {
    */
   topicAverageRatePerThousandKopecks?: number;
   /**
-   * Ставка за 1000 просмотров, в копейках
+   * Ставка за 1000 просмотров, в копейках; при ставках по тематикам — наибольшая из них
    * @format int64
    */
   ratePerThousandKopecks?: number;
+  /** Ставки по тематикам роликов; пусто — одна ставка на все ролики */
+  contentRates?: CampaignContentRateDTO[];
   /**
    * Выделенный бюджет, в копейках
    * @format int64
@@ -471,11 +590,11 @@ export interface CampaignDTO {
   startsAt?: string;
   /** До какого момента принимаются отклики, ISO-8601; null — бессрочно */
   endsAt?: string;
-  /** Принимает ли объявление отклики прямо сейчас: статус ACTIVE и период действия не истёк */
+  /** Принимает ли объявление новые отклики прямо сейчас: статус ACTIVE, период действия не истёк и бюджет не исчерпан. false — кнопку отклика блокировать */
   acceptingApplications?: boolean;
   /** Материалы для креатора в порядке показа */
   materials?: CampaignMaterialDTO[];
-  /** Как платит объявление: CONTINUOUS — по мере роста просмотров, SNAPSHOT — «ссылка и промокод» */
+  /** Как платит объявление: CONTINUOUS — за просмотры на момент подачи ролика, SNAPSHOT — «ссылка и промокод» */
   paymentModel?: string;
   /** Человекочитаемый способ оплаты */
   paymentModelDescription?: string;
@@ -560,6 +679,13 @@ export interface ApplicationVideoRequestDTO {
   videoUrl: string;
   /** Комментарий заказчику: что сняли и почему так */
   comment?: string;
+  /**
+   * Тематика ролика из contentRates объявления; обязательна, если заказчик задал ставки по тематикам
+   * @minLength 0
+   * @maxLength 64
+   * @example "CS и Dota 2"
+   */
+  contentTopic?: string;
 }
 
 /** Отклик креатора: и в списке заказчика, и в списке креатора */
@@ -576,10 +702,12 @@ export interface ApplicationDTO {
   /** Когда объявление перестаёт принимать отклики и ролики, ISO-8601; null — бессрочно */
   campaignEndsAt?: string;
   /**
-   * Ставка объявления за 1000 просмотров, в копейках
+   * Ставка ролика за 1000 просмотров, в копейках: по выбранной тематике или общая ставка объявления
    * @format int64
    */
   ratePerThousandKopecks?: number;
+  /** Тематика ролика, выбранная при подаче; null — объявление без ставок по тематикам */
+  contentTopic?: string;
   /**
    * Порог вывода объявления: с какой накопленной по нему суммы креатор может выводить, в копейках
    * @format int64
@@ -662,6 +790,8 @@ export interface ApplicationDTO {
   creatorTrustLevelDescription?: string;
   /** Когда отклик прошёл модерацию, ISO-8601; null — ещё не проверен */
   moderatedAt?: string;
+  /** Кто решил ролик: менеджер из Telegram-бота («@ivan_moder (Иван)») или пользователь сайта; только для админов, креатору и заказчику — null */
+  moderatedByName?: string;
   /** Причина отказа; есть только у REJECTED */
   rejectionReason?: string;
   /** Как платит объявление: CONTINUOUS или SNAPSHOT («ссылка и промокод») */
@@ -830,6 +960,8 @@ export interface TopUpCreateRequestDTO {
   /**
    * Сумма в копейках
    * @format int64
+   * @min 100
+   * @max 100000000000
    * @example 5000000
    */
   amountKopecks: number;
@@ -966,7 +1098,7 @@ export interface WalletTransactionDTO {
 /** Заказчик перевёл USDT по заявке: скриншоты или файлы перевода и, если есть, номер транзакции */
 export interface TopUpPaidRequestDTO {
   /**
-   * Номер (хеш) транзакции в сети TRON; необязателен, но ускоряет проверку
+   * Хеш транзакции TRON (64 символа 0–9, a–f) или ссылка на неё в tronscan; необязателен, но ускоряет проверку. 400 — текст есть, а хеша в нём нет
    * @minLength 0
    * @maxLength 255
    * @example "7c1e0f…9a2b"
@@ -1298,6 +1430,17 @@ export interface PartnerRewardDTO {
   createdAt?: string;
 }
 
+/** Финансист подтверждает поступление: хеш перевода, который он нашёл на адресе платформы */
+export interface TopUpConfirmRequestDTO {
+  /**
+   * Хеш транзакции TRON (64 символа 0–9, a–f) или ссылка на неё в tronscan. Нужен, если заказчик хеш не указал или указал не тот; иначе берётся хеш из заявки
+   * @minLength 0
+   * @maxLength 255
+   * @example "https://tronscan.org/#/transaction/7c1e0f…9a2b"
+   */
+  txId?: string;
+}
+
 /** Финансист отметил, что USDT отправлены: номер транзакции и скриншоты */
 export interface TransferSentRequestDTO {
   /**
@@ -1338,6 +1481,7 @@ export interface WalletOperationRequestDTO {
   /**
    * Сумма в копейках
    * @format int64
+   * @max 100000000000
    * @example 5000000
    */
   amountKopecks: number;
@@ -1375,6 +1519,8 @@ export interface PayoutCreateRequestDTO {
   /**
    * Сколько вывести, в копейках; не больше доступного
    * @format int64
+   * @min 100
+   * @max 100000000000
    * @example 300000
    */
   amountKopecks: number;
@@ -1398,7 +1544,7 @@ export interface CampaignTopicCreateRequestDTO {
   name: string;
 }
 
-/** Тематика объявления со средней ставкой по ней */
+/** Тематика объявления со средней ставкой по ней и рекомендованной ставкой */
 export interface CampaignTopicDTO {
   /**
    * Код тематики; его передают в topic при сохранении объявления
@@ -1411,11 +1557,23 @@ export interface CampaignTopicDTO {
    */
   description?: string;
   /**
-   * Средняя ставка за 1000 просмотров по тематике, в копейках; null — неизвестна: тематику добавил заказчик
+   * Средняя ставка за 1000 просмотров по тематике, в копейках: по ставкам других заказчиков, если их хотя бы три, иначе — оценка рынка из справочника. null — неизвестна
    * @format int64
    * @example 20000
    */
   averageRatePerThousandKopecks?: number;
+  /**
+   * Сколько объявлений легли в среднюю; 0 — средняя взята из справочника
+   * @format int64
+   * @example 12
+   */
+  ratedCampaigns?: number;
+  /**
+   * Рекомендованная ставка: средняя + 5%, округлённая до рубля, в копейках; null — средней нет
+   * @format int64
+   * @example 21000
+   */
+  recommendedRatePerThousandKopecks?: number;
 }
 
 /** Обмен кода из письма на JWT */
@@ -1592,6 +1750,13 @@ export interface ApplicationCreateRequestDTO {
   withLink?: boolean;
   /** Объявление «ссылка и промокод»: беру надбавку за промокод в закреплённом комментарии */
   withPromo?: boolean;
+  /**
+   * Тематика ролика из contentRates объявления; обязательна, если заказчик задал ставки по тематикам
+   * @minLength 0
+   * @maxLength 64
+   * @example "CS и Dota 2"
+   */
+  contentTopic?: string;
 }
 
 /** Подтверждение расчёта и подача работы «ссылка и промокод» */
@@ -1636,6 +1801,13 @@ export interface SnapshotQuoteRequestDTO {
    * @example "https://www.tiktok.com/@demo/video/123"
    */
   videoUrl: string;
+  /**
+   * Тематика ролика из contentRates объявления; обязательна, если заказчик задал ставки по тематикам
+   * @minLength 0
+   * @maxLength 64
+   * @example "CS и Dota 2"
+   */
+  contentTopic?: string;
 }
 
 /** Предварительный расчёт работы «ссылка и промокод» по свежему снимку просмотров. Подтверждается подачей с тем же snapshotId, пока не истёк expiresAt */
@@ -1861,11 +2033,18 @@ export interface ViewsUpdateRequestDTO {
   /**
    * Накопленное число просмотров ролика
    * @format int64
+   * @max 1000000000000
    * @example 12400
    */
   views: number;
   /** Просмотры по странам, коды ISO 3166-1 alpha-2, например {"RU": 12000, "KZ": 300}; null — география неизвестна */
   countryViews?: Record<string, number>;
+}
+
+/** Статус менеджера модерации */
+export interface ModeratorActiveRequestDTO {
+  /** true — активен, получает заявки; false — неактивен */
+  active?: boolean;
 }
 
 /** Смена статуса объявления */
@@ -2028,7 +2207,44 @@ export interface OperationRowDTO {
   source?: FlowPointDTO;
   /** Одна сторона движения денег: откуда они ушли или куда пришли */
   destination?: FlowPointDTO;
+  /** Финансист, который взял заявку в работу, отправил или отклонил перевод; у выплаты в PENDING заполненное поле значит «в работе у …» — креатор её уже не отменит; null — никто */
+  processedByName?: string;
   createdAt?: string;
+}
+
+/** Решение менеджера по ролику в боте модерации */
+export interface ModerationDecisionDTO {
+  /** @format int64 */
+  id?: number;
+  /**
+   * id отклика; null — креатор его потом удалил
+   * @format uuid
+   */
+  applicationId?: string;
+  applicationPublicId?: string;
+  campaignTitle?: string;
+  creatorName?: string;
+  videoUrl?: string;
+  /** Текущий статус отклика: решение могли потом поменять на сайте */
+  applicationStatus?: string;
+  /** Ник менеджера без @ */
+  moderatorUsername?: string;
+  /** «@ivan_moder (Иван)» */
+  moderatorLabel?: string;
+  /** APPROVED или REJECTED */
+  decision?: string;
+  /** Причина отказа */
+  reason?: string;
+  /**
+   * Когда заявка пришла менеджеру
+   * @format date-time
+   */
+  assignedAt?: string;
+  /**
+   * Когда менеджер нажал кнопку
+   * @format date-time
+   */
+  decidedAt?: string;
 }
 
 export interface Telegram {
@@ -2130,10 +2346,12 @@ export interface CampaignBoardDTO {
   /** Временная ссылка на фотографию; null — фото не загружено */
   photoUrl?: string;
   /**
-   * Ставка за 1000 просмотров, в копейках
+   * Ставка за 1000 просмотров, в копейках; при ставках по тематикам — наибольшая из них
    * @format int64
    */
   ratePerThousandKopecks?: number;
+  /** Ставки по тематикам роликов; пусто — одна ставка на все ролики */
+  contentRates?: CampaignContentRateDTO[];
   /**
    * Выделенный бюджет, в копейках
    * @format int64
@@ -2311,8 +2529,14 @@ export interface CreatorWalletDTO {
    * @format int64
    */
   pendingKopecks?: number;
-  /** Есть ли доступные деньги на заявку */
+  /** Можно ли подать заявку: доступно не меньше minPayoutKopecks и аккаунт не заблокирован */
   payoutAvailable?: boolean;
+  /**
+   * Минимальная сумма одной заявки на вывод, в копейках: меньше — 400
+   * @format int64
+   * @example 50000
+   */
+  minPayoutKopecks?: number;
   /**
    * Комиссия платформы с вывода, %: удерживается из суммы заявки
    * @example 10
@@ -2572,6 +2796,42 @@ export class Api<
   SecurityDataType extends unknown,
 > extends HttpClient<SecurityDataType> {
   api = {
+    /**
+     * @description Список, часы приёма, текущая заявка и счётчики решений; плюс сколько роликов ждёт в очереди
+     *
+     * @tags SuperAdminModerators
+     * @name List
+     * @summary Менеджеры модерации
+     * @request GET:/api/superadmin/moderators
+     * @secure
+     */
+    list: (params: RequestParams = {}) =>
+      this.request<ModeratorsDTO, any>({
+        path: `/api/superadmin/moderators`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description Список ников целиком. Новых бот пустит по нику, убранным заявки больше не приходят, а их текущая заявка возвращается в очередь
+     *
+     * @tags SuperAdminModerators
+     * @name Replace
+     * @summary Задать список менеджеров
+     * @request PUT:/api/superadmin/moderators
+     * @secure
+     */
+    replace: (data: ModeratorsUpdateRequestDTO, params: RequestParams = {}) =>
+      this.request<ModeratorsDTO, any>({
+        path: `/api/superadmin/moderators`,
+        method: "PUT",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
     /**
      * No description
      *
@@ -2873,7 +3133,7 @@ export class Api<
       }),
 
     /**
-     * @description Только из PENDING: скриншоты или файлы перевода обязательны, номер транзакции — по желанию. Заявка переходит в SENT и ждёт проверки финансиста
+     * @description Только из PENDING: скриншоты или файлы перевода обязательны, номер транзакции — по желанию: хеш TRON (64 символа 0–9, a–f) или ссылка tronscan, хранится только хеш. Заявка переходит в SENT и ждёт проверки финансиста. 400 — txId не пустой, а хеша в нём нет; 409 — этот перевод уже приложен к другой оплаченной или зачисленной заявке того же заказчика
      *
      * @tags Wallet
      * @name MarkTopUpPaid
@@ -3336,7 +3596,7 @@ export class Api<
       }),
 
     /**
-     * @description Пока заявка открыта (PENDING или SENT): USDT пришли на адрес платформы, сумма зачисляется на баланс заказчика, заявка переходит в CONFIRMED
+     * @description Пока заявка открыта (PENDING, SENT) или просрочена (EXPIRED): USDT пришли на адрес платформы, сумма зачисляется на баланс заказчика, заявка переходит в CONFIRMED. Тело необязательно: {txId} — хеш перевода, который финансист нашёл сам (или ссылка tronscan); без него берётся хеш из заявки, а в txId заявки сохраняется проверенный хеш. 400 — txId не похож на хеш TRON или хеша нет вовсе при включённом wallet.top-up-confirm-requires-tx-id; 409 — этот хеш уже зачислен по другой заявке или указан в другой, ещё не проверенной (номер заявки — в сообщении)
      *
      * @tags Finance
      * @name ConfirmTopUp
@@ -3344,16 +3604,39 @@ export class Api<
      * @request POST:/api/finance/top-ups/{publicId}/confirm
      * @secure
      */
-    confirmTopUp: (publicId: string, params: RequestParams = {}) =>
+    confirmTopUp: (
+      publicId: string,
+      data: TopUpConfirmRequestDTO,
+      params: RequestParams = {},
+    ) =>
       this.request<OperationDetailDTO, any>({
         path: `/api/finance/top-ups/${publicId}/confirm`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * @description Только из PENDING, до перевода USDT: финансист становится исполнителем (processedByName), и креатор больше не может отменить заявку и вернуть сумму в баланс. Повторный вызов тем же финансистом ничего не меняет; 409 — заявка не в PENDING или её уже взял другой финансист
+     *
+     * @tags Finance
+     * @name TakePayout
+     * @summary Взять выплату в работу
+     * @request POST:/api/finance/payouts/{publicId}/take
+     * @secure
+     */
+    takePayout: (publicId: string, params: RequestParams = {}) =>
+      this.request<OperationDetailDTO, any>({
+        path: `/api/finance/payouts/${publicId}/take`,
         method: "POST",
         secure: true,
         ...params,
       }),
 
     /**
-     * @description Только из PENDING. Номер транзакции и скриншоты обязательны; заявка переходит в SENT и ждёт подтверждения креатора
+     * @description Только из PENDING. Номер транзакции и скриншоты обязательны; заявка переходит в SENT и ждёт подтверждения креатора. Взять заявку в работу заранее пока не обязательно: исполнителем становится тот, кто отметил отправку. 409 — заявку взял в работу другой финансист
      *
      * @tags Finance
      * @name MarkPayoutSent
@@ -3376,7 +3659,7 @@ export class Api<
       }),
 
     /**
-     * @description Пока операция открыта (PENDING или SENT): владелец кошелька видит причину. По выводу и выплате деньги возвращаются в кошелёк; по заявке на пополнение ничего не зачислялось, она просто закрывается
+     * @description Пока операция открыта (PENDING или SENT): владелец кошелька видит причину. По выводу и выплате деньги возвращаются в кошелёк; по заявке на пополнение ничего не зачислялось, она просто закрывается. 409 — выплату в PENDING взял в работу другой финансист
      *
      * @tags Finance
      * @name RejectOperation
@@ -3510,7 +3793,7 @@ export class Api<
       }),
 
     /**
-     * @description Сумма резервируется сразу, заявка уходит финансисту в статусе PENDING; 400 — адрес не TRC-20, 409 — не хватает доступных денег
+     * @description Сумма резервируется сразу, заявка уходит финансисту в статусе PENDING; 400 — адрес не TRC-20 или сумма меньше minPayoutKopecks из /api/earnings, 409 — не хватает доступных денег
      *
      * @tags Earnings
      * @name RequestPayout
@@ -3546,7 +3829,7 @@ export class Api<
       }),
 
     /**
-     * @description Только пока финансист её не отправил (PENDING); деньги возвращаются в доступные
+     * @description Только пока заявка в PENDING и финансист не взял её в работу; деньги возвращаются в доступные. 409 — заявка уже у финансиста (processedByName заполнено) или отправлена
      *
      * @tags Earnings
      * @name CancelPayout
@@ -3750,7 +4033,7 @@ export class Api<
       }),
 
     /**
-     * @description Для ответа NEED_EMAIL: человек подтвердил Telegram в боте, но учётки у него не было под этим Telegram — после входа по почте он привязывается к ней
+     * @description Для ответа NEED_EMAIL: человек подтвердил Telegram в боте, но учётки у него не было под этим Telegram — после входа по почте он привязывается к ней, на почту уходит письмо о привязке. 410 — ссылка устарела; 409 — к учётке уже привязан другой Telegram (сначала отвязать в профиле)
      *
      * @tags Auth
      * @name TelegramAttach
@@ -3961,6 +4244,29 @@ export class Api<
       }),
 
     /**
+     * @description Неактивному заявки не приходят (текущую он ещё может решить); менеджеру приходит сообщение в бота
+     *
+     * @tags SuperAdminModerators
+     * @name SetActive1
+     * @summary Сделать менеджера активным или неактивным
+     * @request PATCH:/api/superadmin/moderators/{username}
+     * @secure
+     */
+    setActive1: (
+      username: string,
+      data: ModeratorActiveRequestDTO,
+      params: RequestParams = {},
+    ) =>
+      this.request<ModeratorsDTO, any>({
+        path: `/api/superadmin/moderators/${username}`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
      * @description На публичной доске показываются только объявления в статусе ACTIVE; из черновика можно выйти, только когда объявление заполнено, а вернуться в него нельзя
      *
      * @tags Campaign
@@ -4146,6 +4452,34 @@ export class Api<
       this.request<OperationDetailDTO, any>({
         path: `/api/wallet/operations/${publicId}`,
         method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description Кто какой ролик принял или отклонил, свежие сверху — для выборочной перепроверки
+     *
+     * @tags SuperAdminModerators
+     * @name Decisions
+     * @summary Журнал решений менеджеров
+     * @request GET:/api/superadmin/moderators/decisions
+     * @secure
+     */
+    decisions: (
+      query?: {
+        username?: string;
+        /**
+         * @format int32
+         * @default 100
+         */
+        limit?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<ModerationDecisionDTO[], any>({
+        path: `/api/superadmin/moderators/decisions`,
+        method: "GET",
+        query: query,
         secure: true,
         ...params,
       }),
@@ -4383,7 +4717,7 @@ export class Api<
       }),
 
     /**
-     * @description Одна таблица: пополнения, резервы, начисления креаторам и выводы; у каждой строки откуда → куда, сумма и статус. Фильтры необязательны; новые сверху
+     * @description Одна таблица: пополнения, резервы, начисления креаторам и выводы; у каждой строки откуда → куда, сумма и статус. Фильтры необязательны и применяются в базе; новые сверху. Без limit — весь журнал, как раньше. С limit — страница не больше 2000 строк; следующая — с before=publicId последней полученной строки. Пришло меньше limit — дальше строк нет. 400 — limit вне 1…2000 или операции before нет
      *
      * @tags Finance
      * @name FinanceOperations
@@ -4411,6 +4745,9 @@ export class Api<
           | "REJECTED"
           | "CANCELLED"
           | "EXPIRED";
+        before?: string;
+        /** @format int32 */
+        limit?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -4474,7 +4811,7 @@ export class Api<
       }),
 
     /**
-     * @description Доступно к выводу, зарезервировано в заявках, выведено, зачислено всего и сколько ещё ждёт зачисления
+     * @description Доступно к выводу, зарезервировано в заявках, выведено, зачислено всего и сколько ещё ждёт зачисления; minPayoutKopecks — минимум одной заявки, payoutAvailable — хватает ли на неё
      *
      * @tags Earnings
      * @name MyEarnings

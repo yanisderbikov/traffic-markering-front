@@ -6,6 +6,7 @@ import TransferCard, { TransferCardSkeleton } from '../shared/TransferCard/Trans
 import { SkeletonPageHead } from '../shared/Skeleton/Skeleton';
 import ProofUploader from '../shared/ProofUploader/ProofUploader';
 import Field from '../shared/Field/Field';
+import FieldError from '../shared/FieldError/FieldError';
 import Icon from '../shared/Icon/Icon';
 import UsdtQuote from '../shared/UsdtQuote/UsdtQuote';
 import { errorMessage } from '../../shared/auth';
@@ -51,6 +52,27 @@ const REJECT_PROMPT = {
 const EXPIRY_SYNC_DELAY_MS = 35_000;
 const TIMER_WARN_MS = 5 * 60_000;
 
+const isConflict = (err) => err?.response?.status === 409;
+
+// Хеш транзакции TRON — ровно 64 символа 0–9 и a–f подряд. Бэк ищет его так же: подходят «0x…» и ссылка
+// на транзакцию в tronscan, а кусок более длинной hex-строки хешем не считается
+const tronTxHashes = (value) =>
+  new Set(
+    (value.match(/[0-9a-f]+/gi) || [])
+      .filter((run) => run.length === 64)
+      .map((run) => run.toLowerCase())
+  );
+
+const txIdError = (value) => {
+  const text = value.trim();
+  if (!text) return '';
+  const found = tronTxHashes(text).size;
+  if (found === 1) return '';
+  return found
+    ? 'Укажите один номер транзакции, а не несколько'
+    : 'Не похоже на хеш TRON: нужны 64 символа 0–9 и a–f или ссылка на транзакцию в tronscan';
+};
+
 const OperationPage = ({ scope = 'earnings' }) => {
   const { operationId } = useParams();
   const config = SCOPES[scope] || SCOPES.earnings;
@@ -60,6 +82,9 @@ const OperationPage = ({ scope = 'earnings' }) => {
   const [busy, setBusy] = useState(false);
   const [proofs, setProofs] = useState([]);
   const [txId, setTxId] = useState('');
+  const [confirmTxId, setConfirmTxId] = useState('');
+  const [txError, setTxError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -102,18 +127,24 @@ const OperationPage = ({ scope = 'earnings' }) => {
       toast.success(done);
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось выполнить действие'));
+      // Заявку успели взять в работу, отправить или закрыть — перечитываем, чтобы кнопки совпали с её статусом
+      if (isConflict(err)) load();
     } finally {
       setBusy(false);
     }
   };
 
   const markPaid = async () => {
+    const nextTxError = txIdError(txId);
+    setTxError(nextTxError);
     if (!proofs.length) {
       toast.error('Приложите скриншот или PDF перевода');
       return;
     }
+    if (nextTxError) return;
     if (!window.confirm('Отправить заявку на проверку? После этого отменить её не получится.')) return;
     setBusy(true);
+    setActionError('');
     try {
       const res = await apiClient.api.markTopUpPaid(operationId, {
         txId: txId.trim() || undefined,
@@ -122,7 +153,29 @@ const OperationPage = ({ scope = 'earnings' }) => {
       setDetail(res.data);
       toast.success('Заявка отправлена на проверку');
     } catch (err) {
-      toast.error(errorMessage(err, 'Не удалось отправить подтверждение оплаты'));
+      setActionError(errorMessage(err, 'Не удалось отправить подтверждение оплаты'));
+      if (isConflict(err)) load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmTopUp = async (question) => {
+    const nextTxError = txIdError(confirmTxId);
+    setTxError(nextTxError);
+    if (nextTxError) return;
+    if (!window.confirm(question)) return;
+    const hash = confirmTxId.trim();
+    setBusy(true);
+    setActionError('');
+    try {
+      const res = await apiClient.api.confirmTopUp(operationId, hash ? { txId: hash } : {});
+      setDetail(res.data);
+      setConfirmTxId('');
+      toast.success('Поступление подтверждено, баланс пополнен');
+    } catch (err) {
+      setActionError(errorMessage(err, 'Не удалось подтвердить поступление'));
+      if (isConflict(err)) load();
     } finally {
       setBusy(false);
     }
@@ -139,12 +192,15 @@ const OperationPage = ({ scope = 'earnings' }) => {
       return;
     }
     setBusy(true);
+    setActionError('');
     try {
       const res = await apiClient.api.rejectOperation(operationId, { reason: reason.trim() });
       setDetail(res.data);
       toast.success('Операция отклонена');
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось отклонить операцию'));
+      // Заявку успели отменить или зачислить — перечитываем, чтобы убрать кнопки, которые уже не сработают
+      if (isConflict(err)) load();
     } finally {
       setBusy(false);
     }
@@ -189,6 +245,34 @@ const OperationPage = ({ scope = 'earnings' }) => {
   const isWithdrawal = transaction.type === 'WITHDRAWAL';
   const isOpen = transaction.status === 'PENDING' || transaction.status === 'SENT';
   const isExpired = transaction.status === 'EXPIRED' || timeIsUp;
+  const payoutTakenBy = isPayout ? detail.transfer?.processedByName : null;
+  const actionErrorLine = actionError && <p className={ui.errorText}>{actionError}</p>;
+  const confirmQuestion = `Подтверждаете, что ${transferAmount} пришли на адрес платформы? На баланс рекламодателя зачислится ${amount}.`;
+  const confirmTxField = (
+    <Field label="Хеш перевода (или ссылка tronscan)">
+      <input
+        type="text"
+        value={confirmTxId}
+        onChange={(e) => {
+          setConfirmTxId(e.target.value);
+          setTxError('');
+          setActionError('');
+        }}
+        className={ui.input}
+        aria-invalid={txError ? 'true' : undefined}
+        maxLength={255}
+        autoComplete="off"
+        spellCheck={false}
+        disabled={busy}
+      />
+      <FieldError>{txError}</FieldError>
+      <span className={ui.hint}>
+        {detail.transfer?.txId
+          ? 'Можно оставить пустым — сверим по хешу из заявки. Укажите свой, если нашли перевод с другим хешем.'
+          : 'Рекламодатель хеш не указал. Вставьте хеш перевода, который нашли на адресе платформы, — так один перевод не зачислится дважды.'}
+      </span>
+    </Field>
+  );
   const timer = (label) =>
     remainingMs != null && (
       <div
@@ -235,24 +319,33 @@ const OperationPage = ({ scope = 'earnings' }) => {
         )}
         {config.creatorActions && isPayout && transaction.status === 'PENDING' && (
           <div className={styles.actions}>
-            <p className={styles.actionText}>
-              Заявка у финансиста. Пока он её не отправил, можно отменить — деньги вернутся в
-              доступные.
-            </p>
-            <button
-              type="button"
-              className={ui.btnDanger}
-              disabled={busy}
-              onClick={() =>
-                act(
-                  apiClient.api.cancelPayout,
-                  `Отменить заявку на ${amount}?`,
-                  'Заявка отменена, деньги вернулись'
-                )
-              }
-            >
-              {busy ? 'Отменяем…' : 'Отменить заявку'}
-            </button>
+            {payoutTakenBy ? (
+              <p className={styles.actionText}>
+                Заявка у финансиста {payoutTakenBy} — отменить уже нельзя. Когда USDT будут
+                отправлены, подтвердите получение здесь.
+              </p>
+            ) : (
+              <>
+                <p className={styles.actionText}>
+                  Заявка ждёт финансиста. Пока он не взял её в работу, можно отменить — деньги
+                  вернутся в доступные.
+                </p>
+                <button
+                  type="button"
+                  className={ui.btnDanger}
+                  disabled={busy}
+                  onClick={() =>
+                    act(
+                      apiClient.api.cancelPayout,
+                      `Отменить заявку на ${amount}?`,
+                      'Заявка отменена, деньги вернулись'
+                    )
+                  }
+                >
+                  {busy ? 'Отменяем…' : 'Отменить заявку'}
+                </button>
+              </>
+            )}
           </div>
         )}
         {config.customerActions && isTopUp && transaction.status === 'PENDING' && !timeIsUp && (
@@ -269,15 +362,25 @@ const OperationPage = ({ scope = 'earnings' }) => {
               <input
                 type="text"
                 value={txId}
-                onChange={(e) => setTxId(e.target.value)}
+                onChange={(e) => {
+                  setTxId(e.target.value);
+                  setTxError('');
+                  setActionError('');
+                }}
                 className={ui.input}
+                aria-invalid={txError ? 'true' : undefined}
                 maxLength={255}
                 autoComplete="off"
                 spellCheck={false}
                 disabled={busy}
               />
-              <span className={ui.hint}>Необязательно, но с ним перевод найдут быстрее.</span>
+              <FieldError>{txError}</FieldError>
+              <span className={ui.hint}>
+                Необязательно, но с ним перевод найдут быстрее: 64 символа 0–9 и a–f или ссылка
+                tronscan.
+              </span>
             </Field>
+            {actionErrorLine}
             <div className={styles.buttons}>
               <button
                 type="button"
@@ -346,7 +449,7 @@ const OperationPage = ({ scope = 'earnings' }) => {
           </div>
         )}
         {config.financeActions && isTopUp && isOpen && (
-          <div className={styles.actions}>
+          <div className={styles.payment}>
             <p className={styles.actionText}>
               {transaction.status === 'SENT'
                 ? 'Рекламодатель отметил оплату. Сверьте поступление на адрес платформы: пришли деньги — зачислите, нет — отклоните с причиной.'
@@ -357,6 +460,8 @@ const OperationPage = ({ scope = 'earnings' }) => {
               fixedRate={detail.transfer?.usdtRate}
               label="Ожидаем на адресе платформы"
             />
+            {confirmTxField}
+            {actionErrorLine}
             <div className={styles.buttons}>
               <button type="button" className={ui.btnDanger} onClick={reject} disabled={busy}>
                 Отклонить
@@ -365,13 +470,7 @@ const OperationPage = ({ scope = 'earnings' }) => {
                 type="button"
                 className={ui.btnPrimary}
                 disabled={busy}
-                onClick={() =>
-                  act(
-                    apiClient.api.confirmTopUp,
-                    `Подтверждаете, что ${transferAmount} пришли на адрес платформы? На баланс рекламодателя зачислится ${amount}.`,
-                    'Поступление подтверждено, баланс пополнен'
-                  )
-                }
+                onClick={() => confirmTopUp(confirmQuestion)}
               >
                 {busy ? 'Зачисляем…' : 'Подтвердить поступление'}
               </button>
@@ -379,7 +478,7 @@ const OperationPage = ({ scope = 'earnings' }) => {
           </div>
         )}
         {config.financeActions && isTopUp && transaction.status === 'EXPIRED' && (
-          <div className={styles.actions}>
+          <div className={styles.payment}>
             <p className={styles.actionText}>
               Рекламодатель не оплатил заявку за час, она просрочена. Если перевод всё же пришёл на
               адрес платформы — его можно зачислить.
@@ -389,20 +488,18 @@ const OperationPage = ({ scope = 'earnings' }) => {
               fixedRate={detail.transfer?.usdtRate}
               label="Ожидали на адресе платформы"
             />
-            <button
-              type="button"
-              className={ui.btnPrimary}
-              disabled={busy}
-              onClick={() =>
-                act(
-                  apiClient.api.confirmTopUp,
-                  `Подтверждаете, что ${transferAmount} пришли на адрес платформы? На баланс рекламодателя зачислится ${amount}.`,
-                  'Поступление подтверждено, баланс пополнен'
-                )
-              }
-            >
-              {busy ? 'Зачисляем…' : 'Зачислить всё равно'}
-            </button>
+            {confirmTxField}
+            {actionErrorLine}
+            <div className={styles.buttons}>
+              <button
+                type="button"
+                className={ui.btnPrimary}
+                disabled={busy}
+                onClick={() => confirmTopUp(confirmQuestion)}
+              >
+                {busy ? 'Зачисляем…' : 'Зачислить всё равно'}
+              </button>
+            </div>
           </div>
         )}
         {config.financeActions && isWithdrawal && isExpired && (
@@ -431,7 +528,9 @@ const OperationPage = ({ scope = 'earnings' }) => {
         {config.financeActions && isPayout && (
           <div className={styles.actions}>
             <p className={styles.actionText}>
-              Отправка USDT, скриншоты и отклонение — на странице заявки.
+              {transaction.status === 'PENDING' && !payoutTakenBy
+                ? 'Заявку ещё никто не взял. Взять в работу, отправить USDT или отклонить — на странице заявки.'
+                : 'Отправка USDT, скриншоты и отклонение — на странице заявки.'}
             </p>
             <Link to={`/app/finance/payouts/${transaction.publicId}`} className={ui.btnPrimary}>
               Открыть заявку →

@@ -8,7 +8,8 @@ import CommissionSummary, { totalWithCommission } from '../shared/CommissionSumm
 import Field from '../shared/Field/Field';
 import Icon from '../shared/Icon/Icon';
 import WalletSummary from '../shared/WalletSummary/WalletSummary';
-import OperationRows from '../shared/OperationRows/OperationRows';
+import OperationRows, { LoadMoreRows } from '../shared/OperationRows/OperationRows';
+import useOperationPages from '../shared/OperationRows/useOperationPages';
 import ProofUploader from '../shared/ProofUploader/ProofUploader';
 import { SkeletonPageHead } from '../shared/Skeleton/Skeleton';
 import { financeOperationLink } from '../../shared/routes';
@@ -23,11 +24,8 @@ const TRON_RE = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
 const FinanceCustomer = () => {
   const { userId } = useParams();
   const [wallet, setWallet] = useState(null);
-  const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [transactionsLoading, setTransactionsLoading] = useState(true);
   const [pageError, setPageError] = useState('');
-  const [transactionsError, setTransactionsError] = useState('');
   const [amountRub, setAmountRub] = useState('');
   const [txId, setTxId] = useState('');
   const [tronAddress, setTronAddress] = useState('');
@@ -50,24 +48,13 @@ const FinanceCustomer = () => {
     }
   }, [userId]);
 
-  const loadTransactions = useCallback(async () => {
-    try {
-      const res = await apiClient.api.financeOperations({ userId: Number(userId) });
-      setTransactions(Array.isArray(res.data) ? res.data : []);
-      setTransactionsError('');
-    } catch (err) {
-      setTransactionsError(errorMessage(err, 'Не удалось загрузить операции'));
-    } finally {
-      setTransactionsLoading(false);
-    }
-  }, [userId]);
+  const operations = useOperationPages({ userId: Number(userId) });
+  const reloadOperations = operations.reload;
 
   useEffect(() => {
     setLoading(true);
-    setTransactionsLoading(true);
     loadWallet();
-    loadTransactions();
-  }, [loadWallet, loadTransactions]);
+  }, [loadWallet]);
 
   const clearError = (name) => {
     setErrors((prev) => (prev[name] ? { ...prev, [name]: '' } : prev));
@@ -122,7 +109,7 @@ const FinanceCustomer = () => {
       toast.success(
         `С кошелька выведено ${formatRubles(amountKopecks)} — ждём подтверждения рекламодателя`
       );
-      await Promise.all([loadWallet(), loadTransactions()]);
+      await Promise.all([loadWallet(), reloadOperations()]);
     } catch (err) {
       setError(errorMessage(err, 'Не удалось провести операцию'));
     } finally {
@@ -284,12 +271,19 @@ const FinanceCustomer = () => {
       <section className={`${ui.card} ${styles.block}`}>
         <h2 className={ui.cardTitle}>Операции</h2>
         <OperationRows
-          rows={transactions}
-          loading={transactionsLoading}
-          error={transactionsError}
+          rows={operations.rows}
+          loading={operations.loading}
+          error={operations.error}
           linkFor={financeOperationLink}
           emptyText="Операций по кошельку пока не было."
         />
+        {!operations.loading && !operations.error && (
+          <LoadMoreRows
+            hasMore={operations.hasMore}
+            loading={operations.loadingMore}
+            onClick={operations.loadMore}
+          />
+        )}
       </section>
     </div>
   );

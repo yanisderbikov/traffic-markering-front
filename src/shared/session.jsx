@@ -28,6 +28,7 @@ export const SessionProvider = ({ children }) => {
       .then((res) => {
         if (cancelled) return;
         const { tabs, ...user } = res.data;
+        apiClient.rememberSessionUser(token, user);
         setLoaded({ token, attempt, status: 'ready', user, tabs: tabs || [], error: null });
       })
       .catch((error) => {

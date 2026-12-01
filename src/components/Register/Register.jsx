@@ -15,7 +15,7 @@ import {
 } from '../../shared/validation';
 import { useCooldown } from '../../shared/useCooldown';
 import { errorMessage, verifyCode } from '../../shared/auth';
-import { attachPendingTelegram } from '../../shared/telegramAuth';
+import { announceTelegramAttach, attachPendingTelegram } from '../../shared/telegramAuth';
 import TelegramLogin from '../shared/TelegramLogin/TelegramLogin';
 import {
   forgetReferralCode,
@@ -167,6 +167,8 @@ const Register = () => {
       } else {
         setError(message);
       }
+      // Лимит писем: текст сервера показываем как есть, а повторную отправку снова придерживаем
+      if (err?.response?.status === 429) cooldown.start();
     } finally {
       setLoading(false);
     }
@@ -182,8 +184,7 @@ const Register = () => {
     try {
       await verifyCode(formState.email.trim(), formState.code.trim());
       if (invited) forgetReferralCode();
-      const linked = await attachPendingTelegram();
-      if (linked) toast.success(`Telegram ${linked} привязан — теперь можно входить через него`);
+      announceTelegramAttach(await attachPendingTelegram());
       const telegram = formState.telegram.trim();
       if (telegram) {
         try {

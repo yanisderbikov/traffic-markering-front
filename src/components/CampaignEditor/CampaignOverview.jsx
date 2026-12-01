@@ -10,6 +10,7 @@ import PlacementReview from '../shared/Placement/PlacementReview';
 import SegmentComparison from '../shared/SegmentComparison/SegmentComparison';
 import { FraudBadge, FraudFlags, TrustBadge } from '../shared/FraudBadge/FraudBadge';
 import { errorMessage } from '../../shared/auth';
+import { useSession } from '../../shared/session';
 import { DEFAULT_VIEW_REGION, viewRegionLabel } from '../../shared/viewRegion';
 import { formatRubles, formatViews } from '../../shared/money';
 import { formatDay } from '../../shared/dates';
@@ -33,6 +34,23 @@ const APPLICATION_ACTIONS = [
   { status: 'REJECTED', label: 'Отклонить' },
   { status: 'COMPLETED', label: 'Завершить' },
 ];
+
+// Отказ для заказчика окончателен; ошибочный отказ возвращает в оплату только админ
+const RESTORE_ACTION = { status: 'APPROVED', label: 'Вернуть в оплату', restore: true };
+
+const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN'];
+
+const creditedOf = (application) => application.creditedKopecks ?? 0;
+
+// Зачисленное креатору не списывается, поэтому оплаченный ролик отклонить нельзя
+const applicationActions = (application, isAdmin) => {
+  if (application.status === 'REJECTED') return isAdmin ? [RESTORE_ACTION] : [];
+  return APPLICATION_ACTIONS.filter(
+    (action) =>
+      action.status !== application.status &&
+      !(action.status === 'REJECTED' && creditedOf(application) > 0)
+  );
+};
 
 const APPLICATION_CHIP = {
   PENDING: ui.chipWarning,
@@ -99,6 +117,8 @@ const actionClass = (status) =>
 
 const CampaignOverview = ({ campaign, onReload }) => {
   const navigate = useNavigate();
+  const { user } = useSession();
+  const isAdmin = ADMIN_ROLES.includes(user?.role);
   const [applications, setApplications] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [applicationsError, setApplicationsError] = useState('');
@@ -136,19 +156,35 @@ const CampaignOverview = ({ campaign, onReload }) => {
     }
   };
 
-  const handleApplicationStatus = async (application, status, reason) => {
+  const handleApplicationStatus = async (application, status, reason, restore = false) => {
     if (status === 'REJECTED' && reason === undefined) {
       setRejecting(application);
+      return;
+    }
+    if (
+      restore &&
+      !window.confirm(
+        `Вернуть отклонённый ролик ${application.publicId} в оплату? ` +
+          'Он снова станет одобренным, и начисление по нему пересчитается.'
+      )
+    ) {
       return;
     }
     setBusyApplicationId(application.id);
     try {
       await apiClient.api.updateApplicationStatus(application.id, { status, reason });
       setRejecting(null);
-      toast.success(`Отклик: ${APPLICATION_STATUS_LABELS[status] || status}`);
+      toast.success(
+        restore ? 'Ролик возвращён в оплату' : `Отклик: ${APPLICATION_STATUS_LABELS[status] || status}`
+      );
       await Promise.all([loadApplications(), onReload()]);
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось сменить статус отклика'));
+      // 409 — решение по отклику уже недоступно: например, креатору успели зачислить деньги
+      if (err?.response?.status === 409) {
+        setRejecting(null);
+        loadApplications();
+      }
     } finally {
       setBusyApplicationId(null);
     }
@@ -304,6 +340,7 @@ const CampaignOverview = ({ campaign, onReload }) => {
           <ul className={styles.appList}>
             {applications.map((application) => {
               const open = expandedId === application.id;
+              const actions = applicationActions(application, isAdmin);
               return (
                 <li key={application.id} className={styles.appItem}>
                   <button
@@ -408,21 +445,36 @@ const CampaignOverview = ({ campaign, onReload }) => {
                         </p>
                       )}
                       <FraudFlags flags={application.fraudFlags} />
-                      <div className={styles.appActions}>
-                        {APPLICATION_ACTIONS.filter((action) => action.status !== application.status).map(
-                          (action) => (
+                      {application.status === 'REJECTED' && !isAdmin && (
+                        <p className={ui.hint}>
+                          Отклонённый ролик не вернуть в оплату. Если отклонили по ошибке, напишите в
+                          поддержку и приложите ссылку на эту страницу — по ней поддержка найдёт
+                          ролик и вернёт его в оплату.
+                        </p>
+                      )}
+                      {application.status !== 'REJECTED' && creditedOf(application) > 0 && (
+                        <p className={ui.hint}>
+                          Креатору уже зачислено {formatRubles(creditedOf(application))} — отклонить
+                          ролик нельзя. Если просмотры накручены, напишите в поддержку.
+                        </p>
+                      )}
+                      {actions.length > 0 && (
+                        <div className={styles.appActions}>
+                          {actions.map((action) => (
                             <button
-                              key={action.status}
+                              key={action.label}
                               type="button"
                               className={`${actionClass(action.status)} ${ui.btnSmall}`}
-                              onClick={() => handleApplicationStatus(application, action.status)}
+                              onClick={() =>
+                                handleApplicationStatus(application, action.status, undefined, action.restore)
+                              }
                               disabled={busyApplicationId === application.id}
                             >
                               {action.label}
                             </button>
-                          )
-                        )}
-                      </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>

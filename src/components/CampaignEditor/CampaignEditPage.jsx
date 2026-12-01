@@ -17,9 +17,9 @@ const statusOptions = (current) =>
   current === 'DRAFT' ? ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'] : ['ACTIVE', 'PAUSED', 'COMPLETED'];
 
 const CampaignEditForm = ({ campaign: initialCampaign }) => {
-  const editor = useCampaignForm(initialCampaign);
-  const navigate = useNavigate();
   const [status, setStatus] = useState(initialCampaign.status);
+  const editor = useCampaignForm(initialCampaign, status);
+  const navigate = useNavigate();
   const { campaign } = editor;
   const changed = editor.dirty || status !== campaign.status;
   const back = `/app/campaigns/${campaign.id}`;
