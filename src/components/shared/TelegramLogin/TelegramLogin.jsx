@@ -65,7 +65,7 @@ const TelegramLoginButton = ({ role, referralCode, label = 'Войти чере�
         setWaiting(false);
         rememberPendingTelegram(attempt.secret, result.telegram);
         setMessage(
-          `Telegram ${result.telegram || ''} подтверждён. Войдите по почте — он привяжется к вашему аккаунту.`
+          `Telegram ${result.telegram || ''} подтверждён. Войдите по почте — привяжем его к вашему аккаунту, если к нему не привязан другой Telegram.`
         );
         handlers.current.onNeedEmail?.(result.telegram);
       } else if (result.status === 'CANCELLED') {

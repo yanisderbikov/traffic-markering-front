@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AuthLayout from '../shared/AuthLayout/AuthLayout';
 import { isMiniApp, miniAppApi, startPath, webApp } from '../../shared/miniApp';
-import { applyAuth, rememberPendingTelegram, telegramAuthApi } from '../../shared/telegramAuth';
+import { announceTelegramAttach, applyAuth, attachTelegram, rememberPendingTelegram } from '../../shared/telegramAuth';
 import { storedReferralCode } from '../../shared/referral';
 import { errorMessage } from '../../shared/auth';
 import { useSession } from '../../shared/session';
@@ -83,7 +83,16 @@ const MiniAppLogin = ({ children }) => {
       if (result.status === 'NEED_EMAIL') {
         if (apiClient.hasLiveToken()) {
           // Уже вошли по почте в этом окне — привязываем сразу и входим заново уже через Telegram
-          await telegramAuthApi.attach(result.secret);
+          const attached = await attachTelegram(result.secret, result.telegram);
+          if (attached.status === 409) {
+            // К аккаунту привязан другой Telegram — повтор не поможет. Пускаем в кабинет по входу через почту:
+            // отвязать старый Telegram можно в профиле, об этом скажет тост
+            announceTelegramAttach(attached);
+            setState({ status: 'ready' });
+            if (ENTRY_PATHS.has(location.pathname)) navigate('/app', { replace: true });
+            return;
+          }
+          if (attached.error) throw new Error(attached.error);
           const again = await miniAppApi.login(initData);
           if (again.status === 'DONE') {
             toast.success('Telegram привязан к аккаунту');
