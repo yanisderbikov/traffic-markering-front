@@ -16,7 +16,10 @@ import {
   viewRegionHint,
   viewRegionLabel,
 } from '../../shared/viewRegion';
-import { detectPlatform } from '../../shared/video';
+import { detectPlatform, videoLinkError } from '../../shared/video';
+import { errorMessage } from '../../shared/auth';
+import { isRateLimited, RATE_LIMIT_COOLDOWN_SECONDS, useCooldown } from '../../shared/useCooldown';
+import { formatCountdown } from '../../shared/useCountdown';
 import { isSnapshot, rateRange, workRates } from '../../shared/placement';
 import { campaignRateLabel, hasContentRates } from '../../shared/contentRates';
 import ContentTopicPicker from '../shared/ContentTopicPicker/ContentTopicPicker';
@@ -90,6 +93,7 @@ const ApplyPage = () => {
   const [confirming, setConfirming] = useState(false);
   const [accounts, setAccounts] = useState(null);
   const [workInProgress, setWorkInProgress] = useState(null);
+  const sendCooldown = useCooldown();
 
   const authorized = apiClient.hasLiveToken();
   const role = authorized ? apiClient.getJwtMetadata()?.role : null;
@@ -168,6 +172,7 @@ const ApplyPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (sendCooldown.active) return;
     const videoUrl = form.videoUrl.trim();
     if (!videoUrl) {
       setVideoUrlError('Укажите ссылку на ролик');
@@ -207,12 +212,13 @@ const ApplyPage = () => {
       toast.success('Ролик отправлен — ждём решения заказчика');
       navigate('/app/applications');
     } catch (err) {
-      setFormError(
-        err?.response?.data?.message ||
-          err?.response?.data?.error ||
-          err?.message ||
-          'Не удалось отправить ролик'
-      );
+      const linkError = videoLinkError(err);
+      if (linkError) setVideoUrlError(linkError);
+      else setFormError(errorMessage(err, 'Не удалось отправить ролик'));
+      // Лимит проверок роликов: повтор — только по кнопке после паузы
+      if (isRateLimited(err)) sendCooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
+      // Например, бюджет исчерпан: свежая карточка закроет приём новых откликов
+      if (err?.response?.status === 409) loadCampaign();
     } finally {
       setSending(false);
       setConfirming(false);
@@ -221,6 +227,10 @@ const ApplyPage = () => {
 
   const period = campaign ? periodState(campaign.startsAt, campaign.endsAt) : 'current';
   const inactive = campaign ? campaign.status !== 'ACTIVE' || period !== 'current' : false;
+  // Сервер закрыл приём новых откликов (обычно исчерпан бюджет): взять оффер нельзя, а взятую работу подать можно
+  const closedForNew =
+    Boolean(campaign) && !inactive && !workInProgress && campaign.acceptingApplications === false;
+  const locked = inactive || closedForNew;
   const requirements = campaignRequirements(campaign);
   const customer = campaign?.customerCompany || campaign?.customerName || 'Заказчик';
   const campaignPath = `/campaigns/${publicId}`;
@@ -239,6 +249,11 @@ const ApplyPage = () => {
     }
     return <>Приём откликов закончился {formatDay(campaign.endsAt)}.</>;
   };
+
+  const renderClosedNotice = () =>
+    (campaign.remainingKopecks ?? 0) <= 0
+      ? 'Бюджет объявления исчерпан — новые отклики не принимаются.'
+      : 'Объявление сейчас не принимает новые отклики.';
 
   return (
     <div className={ui.page}>
@@ -265,6 +280,7 @@ const ApplyPage = () => {
           </header>
 
           {inactive && <p className={styles.notice}>{renderInactiveNotice()}</p>}
+          {closedForNew && <p className={styles.notice}>{renderClosedNotice()}</p>}
 
           <div className={styles.columns}>
             {isSnapshot(campaign) ? (
@@ -272,6 +288,7 @@ const ApplyPage = () => {
                 campaign={campaign}
                 workInProgress={workInProgress}
                 onWorkChange={setWorkInProgress}
+                onCampaignStale={loadCampaign}
                 inactive={inactive}
                 accounts={accounts}
               />
@@ -291,7 +308,7 @@ const ApplyPage = () => {
                   placeholder="https://"
                   aria-invalid={videoUrlError ? 'true' : undefined}
                   maxLength={1024}
-                  disabled={sending || inactive}
+                  disabled={sending || locked}
                   autoFocus
                 />
                 <FieldError>{videoUrlError}</FieldError>
@@ -309,7 +326,7 @@ const ApplyPage = () => {
                     {acceptedLabels}.
                   </span>
                 )}
-                {platform && platformAccepted && hasAccount && (
+                {platform && platformAccepted && hasAccount && !videoUrlError && (
                   <span className={ui.hintOk}>Площадка: {PLATFORM_LABELS[platform]}</span>
                 )}
                 {platform && platformAccepted && !hasAccount && (
@@ -330,7 +347,7 @@ const ApplyPage = () => {
                   setTopicError('');
                   setFormError('');
                 }}
-                disabled={sending || inactive}
+                disabled={sending || locked}
                 error={topicError}
               />
 
@@ -345,7 +362,7 @@ const ApplyPage = () => {
                   onChange={setField}
                   className={ui.textarea}
                   rows={4}
-                  disabled={sending || inactive}
+                  disabled={sending || locked}
                 />
                 <span className={ui.hint}>
                   Необязательно. Расскажите, чем ваш ролик подходит под бриф.
@@ -358,9 +375,13 @@ const ApplyPage = () => {
                 <button
                   type="submit"
                   className={ui.btnPrimary}
-                  disabled={sending || inactive}
+                  disabled={sending || locked || sendCooldown.active}
                 >
-                  {sending ? 'Отправка…' : 'Отправить ролик'}
+                  {sending
+                    ? 'Отправка…'
+                    : sendCooldown.active
+                      ? `Отправить через ${formatCountdown(sendCooldown.secondsLeft * 1000)}`
+                      : 'Отправить ролик'}
                 </button>
                 <Link
                   to={workInProgress ? '/app/applications' : campaignPath}

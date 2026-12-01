@@ -15,3 +15,8 @@ export const useCooldown = () => {
 
   return { secondsLeft, start, active: secondsLeft > 0 };
 };
+
+// Сервер ответил 429 (лимит расчётов или проверок профиля): кнопку держим выключенной, сами не повторяем
+export const RATE_LIMIT_COOLDOWN_SECONDS = 60;
+
+export const isRateLimited = (err) => err?.response?.status === 429;

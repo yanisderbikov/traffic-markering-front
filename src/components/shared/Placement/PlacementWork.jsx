@@ -6,16 +6,20 @@ import PlacementMaterials from './PlacementMaterials';
 import { PartFacts, PlacementSummary } from './PlacementReview';
 import { errorMessage } from '../../../shared/auth';
 import { PLACEMENT_CHIP } from '../../../shared/placement';
+import { isRateLimited, RATE_LIMIT_COOLDOWN_SECONDS, useCooldown } from '../../../shared/useCooldown';
+import { formatCountdown } from '../../../shared/useCountdown';
 import ui from '../../../shared/ui.module.css';
 import styles from './Placement.module.css';
 
 const REVISABLE = ['PENDING', 'REJECTED'];
 
-const FixForm = ({ application, part, onDone, onCancel }) => {
+const FixForm = ({ application, part, onDone, onCancel, cooldown }) => {
   const [proof, setProof] = useState(null);
   const [proofUrl, setProofUrl] = useState('');
   const [sending, setSending] = useState(false);
   const isLink = part.kind === 'LINK';
+  // Ссылку без файла сервер проверяет по профилю не чаще раза в минуту; со скриншотом можно отправить сразу
+  const waiting = isLink && !proof && cooldown.active;
 
   const submit = async () => {
     setSending(true);
@@ -28,6 +32,7 @@ const FixForm = ({ application, part, onDone, onCancel }) => {
       await onDone();
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось отправить исправление'));
+      if (isRateLimited(err)) cooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
     } finally {
       setSending(false);
     }
@@ -62,9 +67,13 @@ const FixForm = ({ application, part, onDone, onCancel }) => {
           type="button"
           className={`${ui.btnPrimary} ${ui.btnSmall}`}
           onClick={submit}
-          disabled={sending || (!isLink && !proof)}
+          disabled={sending || (!isLink && !proof) || waiting}
         >
-          {sending ? 'Отправляем…' : 'Отправить на проверку'}
+          {sending
+            ? 'Отправляем…'
+            : waiting
+              ? `Отправить через ${formatCountdown(cooldown.secondsLeft * 1000)}`
+              : 'Отправить на проверку'}
         </button>
         <button type="button" className={`${ui.btnSecondary} ${ui.btnSmall}`} onClick={onCancel} disabled={sending}>
           Отмена
@@ -82,6 +91,8 @@ const PlacementWork = ({ application, onChanged }) => {
   const placement = application.placement;
   const [fixing, setFixing] = useState(null);
   const [busy, setBusy] = useState(null);
+  // Общая пауза для «Проверить снова» и исправления ссылки без файла: обе ходят в профиль, у обеих лимит раз в минуту
+  const linkCooldown = useCooldown();
   if (!placement) return null;
 
   const withLink = placement.link?.state && placement.link.state !== 'NOT_SELECTED';
@@ -112,6 +123,7 @@ const PlacementWork = ({ application, onChanged }) => {
       await onChanged?.();
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось проверить профиль'));
+      if (isRateLimited(err)) linkCooldown.start(RATE_LIMIT_COOLDOWN_SECONDS);
     } finally {
       setBusy(null);
     }
@@ -141,6 +153,7 @@ const PlacementWork = ({ application, onChanged }) => {
                 <FixForm
                   application={application}
                   part={part}
+                  cooldown={linkCooldown}
                   onCancel={() => setFixing(null)}
                   onDone={async () => {
                     setFixing(null);
@@ -164,9 +177,13 @@ const PlacementWork = ({ application, onChanged }) => {
                         type="button"
                         className={`${ui.btnSecondary} ${ui.btnSmall}`}
                         onClick={recheck}
-                        disabled={busy !== null}
+                        disabled={busy !== null || linkCooldown.active}
                       >
-                        {busy === 'check' ? 'Проверяем…' : 'Проверить снова'}
+                        {busy === 'check'
+                          ? 'Проверяем…'
+                          : linkCooldown.active
+                            ? `Проверить через ${formatCountdown(linkCooldown.secondsLeft * 1000)}`
+                            : 'Проверить снова'}
                       </button>
                     )}
                     <button
