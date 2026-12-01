@@ -75,6 +75,7 @@ apiClient.getToken = () => getStoredToken();
 
 // Очистка токена (логаут)
 apiClient.clearToken = () => {
+    sessionUser = null;
     setStoredToken(null);
     apiClient.setSecurityData(null);
     tokenListeners.forEach((listener) => listener());
@@ -92,17 +93,26 @@ apiClient.hasLiveToken = () => {
     }
 };
 
-// Роль и имя достаём из самого токена — лишний запрос /api/auth/me не нужен.
+// Последний ответ /api/auth/me для текущего токена. Права бэк берёт из роли в базе, а не из claim токена:
+// токен живёт неделю, и после смены роли админом claim устаревает. Поэтому роль и имя из /me главнее.
+let sessionUser = null;
+
+apiClient.rememberSessionUser = (token, user) => {
+    sessionUser = token && user ? { token, role: user.role || null, name: user.name || null } : null;
+};
+
+// Роль и имя: из /api/auth/me, когда он уже пришёл для этого токена, иначе из самого токена.
 apiClient.getJwtMetadata = () => {
     const token = getStoredToken();
     if (!token) return null;
 
     try {
         const decoded = jwtDecode(token);
+        const fresh = sessionUser && sessionUser.token === token ? sessionUser : null;
 
         return {
-            role: decoded.role || null,
-            name: decoded.name || null,
+            role: fresh?.role || decoded.role || null,
+            name: fresh?.name || decoded.name || null,
             username: decoded.sub || null,
             raw: decoded, // полный набор claim'ов — на случай, если понадобится что-то помимо трёх полей выше
         };
