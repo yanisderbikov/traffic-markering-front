@@ -23,6 +23,8 @@ import {
   hasContentRates,
   isTopicSelected,
   isSnapshotForm,
+  needsPromoUrl,
+  offersVideoLinksForm,
   TOPIC_NAME_MAX,
   compareToMedian,
   compareToTopicAverage,
@@ -704,7 +706,7 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
       <span className={ui.hint}>
         {snapshot
           ? 'Креатор подаёт ролик, когда он набрал просмотры: они фиксируются на момент подачи. К базовой ставке — надбавки за вашу ссылку в профиле и промокод в закреплённом комментарии; без них креатор участвует по базе.'
-          : 'Креатор подаёт ролик, когда он набрал просмотры: они фиксируются один раз, на момент подачи, и после неё не обновляются.'}
+          : 'Креатор подаёт ролик, когда он набрал просмотры: они фиксируются один раз, на момент подачи, и после неё не обновляются. К ставке можно добавить надбавки за вашу ссылку в описании ролика и в комментарии — ниже.'}
         {launched && campaign.applicationsCount > 0 ? ' Способ оплаты не поменять: по кампании уже есть отклики.' : ''}
       </span>
     </div>
@@ -803,6 +805,7 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
       </div>
     </div>
     {snapshot && <SnapshotFields editor={editor} />}
+    <VideoLinkFields editor={editor} snapshot={snapshot} />
     </>
   );
 };
@@ -838,13 +841,48 @@ const ConditionalLabel = ({ htmlFor, required, children }) => (
   </label>
 );
 
+// Ссылку и код тем, кто уже взял оффер, не поменять: они разместили прежние
+const promoLocked = (campaign) => campaign.status !== 'DRAFT' && campaign.applicationsCount > 0;
+
+const PromoUrlField = ({ editor }) => {
+  const { form, errors, campaign } = editor;
+  const snapshot = isSnapshotForm(form);
+  // Уже сохранённую ссылку не меняем молча: у CONTINUOUS она нужна только для описания и комментария
+  const locked = promoLocked(campaign) && (snapshot || Boolean(campaign.promoUrl));
+  const places = [
+    snapshot && (rubToKopecks(form.linkBonusRub) ?? 0) > 0 ? 'в ссылки профиля или канала' : '',
+    (rubToKopecks(form.descriptionBonusRub) ?? 0) > 0 ? 'в описание ролика' : '',
+    (rubToKopecks(form.commentBonusRub) ?? 0) > 0 ? 'в комментарий под роликом' : '',
+  ].filter(Boolean);
+  return (
+    <div className={styles.field}>
+      <ConditionalLabel htmlFor="campaign-promo-url" required={needsPromoUrl(form)}>
+        Рекламная ссылка
+      </ConditionalLabel>
+      <input
+        id="campaign-promo-url"
+        type="url"
+        placeholder="https://example.com/?utm_source=offer"
+        maxLength={1024}
+        onChange={editor.setField}
+        disabled={locked}
+        {...inputProps(editor, 'promoUrl')}
+      />
+      <FieldError>{errors.promoUrl}</FieldError>
+      <span className={ui.hint}>
+        Одна на всех креаторов{places.length ? `: её ставят ${places.join(', ')}` : ''}. Проверяем адрес
+        целиком, вместе с параметрами.{locked ? ' Креаторы уже взяли оффер — ссылку не поменять.' : ''}
+      </span>
+    </div>
+  );
+};
+
 const SnapshotFields = ({ editor }) => {
   const { form, errors, campaign } = editor;
   const linkBonus = rubToKopecks(form.linkBonusRub) ?? 0;
   const promoBonus = rubToKopecks(form.promoBonusRub) ?? 0;
   const base = rubToKopecks(form.rateRub) ?? 0;
-  // Ссылку и код тем, кто уже взял оффер, не поменять: они разместили прежние
-  const locked = campaign.status !== 'DRAFT' && campaign.applicationsCount > 0;
+  const locked = promoLocked(campaign);
   const code = form.promoCode.trim();
 
   return (
@@ -868,25 +906,7 @@ const SnapshotFields = ({ editor }) => {
           <FieldError>{errors.promoBonusRub}</FieldError>
           <span className={ui.hint}>За 1 000 просмотров сверх базы. Пример: база 50%, ссылка 30%, код 20%.</span>
         </div>
-        <div className={styles.field}>
-          <ConditionalLabel htmlFor="campaign-promo-url" required={linkBonus > 0}>
-            Рекламная ссылка
-          </ConditionalLabel>
-          <input
-            id="campaign-promo-url"
-            type="url"
-            placeholder="https://example.com/?utm_source=offer"
-            maxLength={1024}
-            onChange={editor.setField}
-            disabled={locked}
-            {...inputProps(editor, 'promoUrl')}
-          />
-          <FieldError>{errors.promoUrl}</FieldError>
-          <span className={ui.hint}>
-            Одна на всех креаторов: её ставят в ссылки профиля или канала. Проверяем адрес целиком,
-            вместе с параметрами.{locked ? ' Креаторы уже взяли оффер — ссылку не поменять.' : ''}
-          </span>
-        </div>
+        <PromoUrlField editor={editor} />
         <div className={styles.field}>
           <ConditionalLabel htmlFor="campaign-promo-code" required={promoBonus > 0}>
             Промокод
@@ -954,6 +974,70 @@ const SnapshotFields = ({ editor }) => {
           />
         </div>
       )}
+    </div>
+  );
+};
+
+/**
+ * Надбавки за рекламную ссылку в описании ролика и в комментарии под ним — у обоих способов оплаты.
+ * Креатор отмечает их при подаче, менеджер модерации проверяет каждую отдельно от ролика.
+ */
+const VideoLinkFields = ({ editor, snapshot }) => {
+  const { form, errors } = editor;
+  const description = rubToKopecks(form.descriptionBonusRub) ?? 0;
+  const comment = rubToKopecks(form.commentBonusRub) ?? 0;
+  const offered = offersVideoLinksForm(form);
+  // В «ссылке и промокоде» поле ссылки и срок уже есть выше
+  const showUrl = !snapshot && (offered || Boolean(form.promoUrl.trim()));
+
+  return (
+    <div className={styles.field}>
+      <div className={ui.divider} />
+      <span className={ui.label}>Ссылка в описании и в комментарии</span>
+      <div className={styles.fieldGrid}>
+        <div className={styles.field}>
+          <label className={ui.label} htmlFor="campaign-description-bonus">
+            Надбавка за ссылку в описании ролика
+          </label>
+          <MoneyInput editor={editor} id="campaign-description-bonus" name="descriptionBonusRub" />
+          <FieldError>{errors.descriptionBonusRub}</FieldError>
+          <span className={ui.hint}>
+            За 1 000 просмотров сверх ставки. Ссылку в описании проверяем автоматически. Пусто или 0 — не
+            платите.
+          </span>
+        </div>
+        <div className={styles.field}>
+          <label className={ui.label} htmlFor="campaign-comment-bonus">
+            Надбавка за ссылку в комментарии
+          </label>
+          <MoneyInput editor={editor} id="campaign-comment-bonus" name="commentBonusRub" />
+          <FieldError>{errors.commentBonusRub}</FieldError>
+          <span className={ui.hint}>
+            За 1 000 просмотров сверх ставки. Комментарий с ссылкой под роликом проверяет менеджер.
+          </span>
+        </div>
+        {showUrl && <PromoUrlField editor={editor} />}
+        {!snapshot && offered && (
+          <div className={styles.field}>
+            <label className={ui.label} htmlFor="campaign-retention">
+              Держать ссылку, дней
+            </label>
+            <IntInput editor={editor} id="campaign-retention" name="retentionDays" />
+            <FieldError>{errors.retentionDays}</FieldError>
+            <span className={ui.hint}>
+              После подачи ролика. Пусто — {DEFAULT_RETENTION_DAYS} дней. Надбавки засчитываются в конце
+              срока.
+            </span>
+          </div>
+        )}
+      </div>
+      <span className={ui.hint}>
+        {offered
+          ? `Креатор отмечает при подаче, что поставил ссылку${
+              description > 0 && comment > 0 ? ' в описание и в комментарий' : description > 0 ? ' в описание' : ' в комментарий'
+            }, — каждая надбавка подтверждается отдельно от ролика. Без них креатор получает обычную ставку.`
+          : 'Можно доплачивать креатору, если он поставит вашу рекламную ссылку в описание ролика или в комментарий под ним.'}
+      </span>
     </div>
   );
 };

@@ -5,17 +5,40 @@ import ProofPicker from './ProofPicker';
 import PlacementMaterials from './PlacementMaterials';
 import { PartFacts, PlacementSummary } from './PlacementReview';
 import { errorMessage } from '../../../shared/auth';
-import { PLACEMENT_CHIP } from '../../../shared/placement';
+import { PLACEMENT_CHIP, isSnapshotWork, placementParts } from '../../../shared/placement';
 import ui from '../../../shared/ui.module.css';
 import styles from './Placement.module.css';
 
 const REVISABLE = ['PENDING', 'REJECTED'];
 
+// Что прикладывать при исправлении: файл обязателен только для промокода в закрепе
+const FIX_PROOF = {
+  LINK: {
+    label: 'Скриншот профиля со ссылкой',
+    hint: 'Если ссылка уже в профиле, можно без файла — проверим профиль автоматически.',
+  },
+  PROMO: {
+    label: 'Скриншот или запись экрана с закреплённым комментарием',
+    hint: 'Должно быть видно ролик, ваш комментарий с промокодом и отметку «закреплено».',
+    required: true,
+    withUrl: true,
+  },
+  DESCRIPTION: {
+    label: 'Скриншот описания ролика со ссылкой',
+    hint: 'Если ссылка уже в описании, можно без файла — проверим описание автоматически.',
+  },
+  COMMENT: {
+    label: 'Скриншот комментария со ссылкой',
+    hint: 'Можно без файла: менеджер проверит комментарии под роликом.',
+    withUrl: true,
+  },
+};
+
 const FixForm = ({ application, part, onDone, onCancel }) => {
   const [proof, setProof] = useState(null);
-  const [proofUrl, setProofUrl] = useState('');
+  const [proofUrl, setProofUrl] = useState(part.proofUrl || '');
   const [sending, setSending] = useState(false);
-  const isLink = part.kind === 'LINK';
+  const rules = FIX_PROOF[part.kind] || FIX_PROOF.PROMO;
 
   const submit = async () => {
     setSending(true);
@@ -39,14 +62,10 @@ const FixForm = ({ application, part, onDone, onCancel }) => {
         value={proof}
         onChange={setProof}
         disabled={sending}
-        label={isLink ? 'Скриншот профиля со ссылкой' : 'Скриншот или запись экрана с закреплённым комментарием'}
-        hint={
-          isLink
-            ? 'Если ссылка уже в профиле, можно без файла — проверим профиль автоматически.'
-            : 'Должно быть видно ролик, ваш комментарий с промокодом и отметку «закреплено».'
-        }
+        label={rules.label}
+        hint={rules.hint}
       />
-      {!isLink && (
+      {rules.withUrl && (
         <input
           type="url"
           className={ui.input}
@@ -62,7 +81,7 @@ const FixForm = ({ application, part, onDone, onCancel }) => {
           type="button"
           className={`${ui.btnPrimary} ${ui.btnSmall}`}
           onClick={submit}
-          disabled={sending || (!isLink && !proof)}
+          disabled={sending || (rules.required && !proof)}
         >
           {sending ? 'Отправляем…' : 'Отправить на проверку'}
         </button>
@@ -74,9 +93,12 @@ const FixForm = ({ application, part, onDone, onCancel }) => {
   );
 };
 
+const selected = (part) => Boolean(part?.state) && part.state !== 'NOT_SELECTED';
+
 /**
- * Работа «ссылка и промокод» в кабинете креатора: материалы кампании, снимок при подаче и
+ * Надбавки работы в кабинете креатора: материалы кампании, снимок при подаче («ссылка и промокод») и
  * судьба каждой надбавки — с исправлением, отказом от надбавки и повторной проверкой ссылки.
+ * У обычного отклика это только ссылка в описании ролика и в комментарии.
  */
 const PlacementWork = ({ application, onChanged }) => {
   const placement = application.placement;
@@ -84,11 +106,15 @@ const PlacementWork = ({ application, onChanged }) => {
   const [busy, setBusy] = useState(null);
   if (!placement) return null;
 
-  const withLink = placement.link?.state && placement.link.state !== 'NOT_SELECTED';
-  const withPromo = placement.promo?.state && placement.promo.state !== 'NOT_SELECTED';
-  const submitted = Boolean(placement.submittedAt);
+  const snapshot = isSnapshotWork(application);
+  const withLink = selected(placement.link);
+  const withPromo = selected(placement.promo);
+  const videoParts = [placement.description, placement.comment];
+  const offeredVideoLinks = videoParts.filter((part) => part?.offered).map((part) => part.kind);
+  const selectedVideoLinks = videoParts.filter(selected).map((part) => part.kind);
+  const submitted = snapshot ? Boolean(placement.submittedAt) : application.status !== 'IN_PROGRESS';
   const live = submitted && application.status !== 'REJECTED';
-  const parts = [placement.link, placement.promo].filter((part) => part && part.state !== 'NOT_SELECTED');
+  const parts = placementParts(placement);
 
   const decline = async (part) => {
     if (!window.confirm(`Продолжить без надбавки «${part.kindDescription}»? Ставка станет меньше.`)) return;
@@ -120,14 +146,21 @@ const PlacementWork = ({ application, onChanged }) => {
   if (!submitted) {
     return (
       <div className={styles.section}>
-        <PlacementMaterials placement={placement} withLink={withLink} withPromo={withPromo} />
+        <PlacementMaterials
+          placement={placement}
+          withLink={withLink}
+          withPromo={withPromo}
+          videoLinks={offeredVideoLinks}
+        />
       </div>
     );
   }
+  // Обычный отклик без отмеченных ссылок под роликом: показывать нечего
+  if (!snapshot && parts.length === 0) return null;
 
   return (
     <div className={styles.section}>
-      <PlacementSummary placement={placement} />
+      <PlacementSummary placement={placement} snapshot={snapshot} />
       {parts.length > 0 && (
         <ul className={styles.parts}>
           {parts.map((part) => (
@@ -184,8 +217,13 @@ const PlacementWork = ({ application, onChanged }) => {
           ))}
         </ul>
       )}
-      {live && (withLink || withPromo) && (
-        <PlacementMaterials placement={placement} withLink={withLink} withPromo={withPromo} />
+      {live && (withLink || withPromo || selectedVideoLinks.length > 0) && (
+        <PlacementMaterials
+          placement={placement}
+          withLink={withLink}
+          withPromo={withPromo}
+          videoLinks={selectedVideoLinks}
+        />
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import { FraudBadge, TrustBadge } from '../shared/FraudBadge/FraudBadge';
 import AdminListSkeleton from '../AdminFraud/AdminListSkeleton';
 import RejectDialog from '../shared/RejectDialog/RejectDialog';
 import PlacementReview from '../shared/Placement/PlacementReview';
+import { placementParts } from '../../shared/placement';
 import { errorMessage } from '../../shared/auth';
 import { useSession } from '../../shared/session';
 import ModeratorRoster from './ModeratorRoster';
@@ -45,8 +46,8 @@ const AdminModeration = () => {
       await apiClient.instance.patch(`${MODERATION_URL}/${application.id}`, { status, reason });
       toast.success(`${application.publicId}: ${status === 'APPROVED' ? 'одобрен' : 'отклонён'}`);
       setRejecting(null);
-      if (application.placement && status === 'APPROVED') {
-        // У работы «ссылка и промокод» после ролика могут остаться надбавки на проверке
+      if (placementParts(application.placement).length > 0 && status === 'APPROVED') {
+        // После ролика могут остаться надбавки на проверке: ссылка, промокод, ссылка в описании и в комментарии
         await load();
       } else {
         setItems((current) => current.filter((item) => item.id !== application.id));
@@ -67,8 +68,9 @@ const AdminModeration = () => {
           <h1 className={ui.title}>Ролики на проверке</h1>
           <p className={ui.subtitle}>
             Креатор приложил ролик — работа ждёт решения. Пока её не одобрили, деньги за просмотры не
-            начисляются. Отклонить можно только с причиной: креатор увидит её в карточке работы. В работах
-            «ссылка и промокод» ссылку и закреплённый промокод подтверждают отдельно от ролика.
+            начисляются. Отклонить можно только с причиной: креатор увидит её в карточке работы. Надбавки —
+            ссылку в профиле, промокод в закрепе, ссылку в описании ролика и в комментарии — подтверждают
+            отдельно от ролика.
           </p>
         </div>
         <div className={ui.pageHeadActions}>

@@ -21,7 +21,7 @@ import {
   formatDate,
 } from '../../shared/dictionaries';
 import { formatCompactViews } from './campaignForm';
-import { campaignRates, isSnapshot, rateRange } from '../../shared/placement';
+import { campaignRates, placementParts, rateRange } from '../../shared/placement';
 import FitRubles from '../shared/FitRubles/FitRubles';
 import Skeleton from '../shared/Skeleton/Skeleton';
 import ui from '../../shared/ui.module.css';
@@ -87,9 +87,8 @@ const ApplicationRowSkeleton = () => (
 );
 
 const placementPending = (application) =>
-  application.placement &&
   application.status !== 'REJECTED' &&
-  [application.placement.link, application.placement.promo].some((part) => part?.state === 'PENDING');
+  placementParts(application.placement).some((part) => part.state === 'PENDING');
 
 const isPublished = (application) =>
   application.status === 'APPROVED' || application.status === 'COMPLETED';
@@ -230,7 +229,7 @@ const CampaignOverview = ({ campaign, onReload }) => {
           <span className={ui.statLabel}>Средняя цена просмотра</span>
           <span className={ui.statValue}>{cpv > 0 ? formatRubles(Math.round(cpv)) : '—'}</span>
           <span className={ui.statNote}>
-            ставка {hasContentRates(campaign) ? campaignRateLabel(campaign) : isSnapshot(campaign) ? rateRange(campaignRates(campaign)) : formatRubles(campaign.ratePerThousandKopecks)} / 1 000
+            ставка {hasContentRates(campaign) ? campaignRateLabel(campaign) : rateRange(campaignRates(campaign))} / 1 000
           </span>
         </div>
       </div>

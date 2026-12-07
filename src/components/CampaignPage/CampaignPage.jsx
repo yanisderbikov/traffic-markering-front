@@ -14,7 +14,7 @@ import { formatDay } from '../../shared/dates';
 import { campaignRequirements, formatSeconds } from '../../shared/requirements';
 import { DEFAULT_VIEW_REGION, isWorldRegion, viewRegionHint, viewRegionLabel } from '../../shared/viewRegion';
 import PlacementRates from '../shared/Placement/PlacementRates';
-import { campaignRates, fullRate, isSnapshot, rateVariants } from '../../shared/placement';
+import { campaignRates, fullRate, isSnapshot, rateVariants, videoLinkOptions } from '../../shared/placement';
 import ui from '../../shared/ui.module.css';
 import styles from './CampaignPage.module.css';
 import { campaignRateLabel, hasContentRates } from '../../shared/contentRates';
@@ -207,6 +207,12 @@ const CampaignPage = () => {
   const variants = snapshot ? rateVariants(rates) : [];
   const selectedVariant = variants.find((item) => item.key === variantKey) || variants[0];
   const retentionDays = campaign.placementRetentionDays;
+  const videoLinks = videoLinkOptions(rates);
+  const videoLinksText = videoLinks.length
+    ? `За рекламную ссылку ${videoLinks
+        .map((option) => (option.kind === 'DESCRIPTION' ? 'в описании ролика' : 'в комментарии под ним'))
+        .join(' и ')} — надбавка: отметьте это при подаче.`
+    : '';
 
   const snapshotSteps = [
     {
@@ -219,6 +225,7 @@ const CampaignPage = () => {
         campaign.minVideoSeconds ? `Длина от ${formatSeconds(campaign.minVideoSeconds)}.` : '',
         rates.link > 0 ? 'Ссылку — в ссылки профиля или канала, не текстом в описании.' : '',
         rates.promo > 0 ? 'Комментарий с промокодом — под роликом, от вашего аккаунта, закрепить.' : '',
+        videoLinksText,
       ]
         .filter(Boolean)
         .join(' '),
@@ -240,13 +247,18 @@ const CampaignPage = () => {
           ? `Площадки: ${platforms.map((p) => PLATFORM_LABELS[p] || p).join(', ')}.`
           : '',
         'Покажите продукт естественно, в своём стиле.',
+        videoLinksText,
       ]
         .filter(Boolean)
         .join(' '),
     },
     {
       title: 'Опубликовать и прислать ссылку',
-      text: 'Возьмите оффер в работу — он появится в «Моих работах». Когда ролик выйдет в подключённом аккаунте, пришлите на него ссылку, и бренд увидит заявку.',
+      text: `Возьмите оффер в работу — он появится в «Моих работах». Когда ролик выйдет в подключённом аккаунте, пришлите на него ссылку, и бренд увидит заявку.${
+        videoLinks.length && retentionDays
+          ? ` Ссылку под роликом держите ${retentionDays} дн. после подачи — тогда засчитаются надбавки.`
+          : ''
+      }`,
     },
     {
       title: 'Получить одобрение и набирать просмотры',
@@ -323,7 +335,7 @@ const CampaignPage = () => {
           <h2 className={styles.heroTitle}>
             {hasContentRates(campaign)
               ? `${campaignRateLabel(campaign)} за 1 000 просмотров`
-              : snapshot && fullRate(rates) > rates.base
+              : fullRate(rates) > rates.base
               ? `До ${formatRubles(fullRate(rates))} за 1 000 просмотров`
               : `${formatRubles(campaign.ratePerThousandKopecks)} за 1 000 просмотров`}
           </h2>
@@ -437,6 +449,21 @@ const CampaignPage = () => {
                 <p className={styles.ctaNote}>
                   Нет возможности поставить ссылку или закрепить комментарий — выберите вариант без этого:
                   ставка меньше, участие не запрещено. Ставки до комиссии платформы.
+                </p>
+              </>
+            )}
+            {videoLinks.length > 0 && (
+              <>
+                <div className={ui.divider} />
+                <span className={ui.eyebrow}>Надбавки за ссылку под роликом</span>
+                {videoLinks.map((option) => (
+                  <div key={option.kind} className={ui.kv}>
+                    <span className={ui.kvKey}>{option.label}</span>
+                    <span className={ui.kvValue}>+ {formatRubles(option.bonus)}</span>
+                  </div>
+                ))}
+                <p className={styles.rateUnit}>
+                  За 1 000 просмотров сверх ставки. Отмечаете при подаче, менеджер проверяет каждую.
                 </p>
               </>
             )}

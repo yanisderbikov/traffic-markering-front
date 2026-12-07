@@ -6,25 +6,28 @@ import { errorMessage } from '../../../shared/auth';
 import { formatDate } from '../../../shared/dictionaries';
 import { formatDay } from '../../../shared/dates';
 import { formatRubles, formatViews } from '../../../shared/money';
-import { PLACEMENT_CHIP } from '../../../shared/placement';
+import { PLACEMENT_CHIP, isSnapshotWork, placementParts } from '../../../shared/placement';
 import ui from '../../../shared/ui.module.css';
 import styles from './Placement.module.css';
 
 const DECIDABLE = ['PENDING', 'VERIFIED', 'REJECTED'];
 
-export const PlacementSummary = ({ placement }) => (
+// snapshot — «ссылка и промокод» со снимком при подаче; у обычного отклика снимка в блоке надбавок нет
+export const PlacementSummary = ({ placement, snapshot = true }) => (
   <div className={styles.summary}>
-    {placement.billingViews != null ? (
-      <span>
-        Снимок при подаче: <b>{formatViews(placement.billingViews)}</b> просмотров
-        {placement.billingCapturedAt ? ` · ${formatDate(placement.billingCapturedAt)}` : ''}
-        {placement.billingSource ? ` · ${placement.billingSource}` : ''}
-      </span>
-    ) : (
-      <span>Работа ещё не подана</span>
-    )}
+    {snapshot &&
+      (placement.billingViews != null ? (
+        <span>
+          Снимок при подаче: <b>{formatViews(placement.billingViews)}</b> просмотров
+          {placement.billingCapturedAt ? ` · ${formatDate(placement.billingCapturedAt)}` : ''}
+          {placement.billingSource ? ` · ${placement.billingSource}` : ''}
+        </span>
+      ) : (
+        <span>Работа ещё не подана</span>
+      ))}
     <span>
-      Ставка варианта: <b>{formatRubles(placement.selectedRatePerThousandKopecks)}</b> / 1 000
+      {snapshot ? 'Ставка варианта' : 'Ставка с надбавками'}:{' '}
+      <b>{formatRubles(placement.selectedRatePerThousandKopecks)}</b> / 1 000
     </span>
     {placement.retainUntil && <span>Держать до {formatDay(placement.retainUntil)}</span>}
   </div>
@@ -59,8 +62,9 @@ export const PartFacts = ({ part }) => (
 );
 
 /**
- * Проверка надбавок «ссылка и промокод» для заказчика объявления и модератора: снимок при подаче,
- * доказательства, автопроверка ссылки и решение по каждой надбавке отдельно от ролика.
+ * Проверка надбавок для заказчика объявления и модератора: снимок при подаче («ссылка и промокод»),
+ * доказательства, автопроверка ссылки и решение по каждой надбавке отдельно от ролика —
+ * ссылка в профиле, промокод в закрепе, ссылка в описании ролика и в комментарии.
  */
 const PlacementReview = ({ application, onChanged }) => {
   const placement = application.placement;
@@ -68,8 +72,11 @@ const PlacementReview = ({ application, onChanged }) => {
   const [rejecting, setRejecting] = useState(null);
   if (!placement) return null;
 
+  const snapshot = isSnapshotWork(application);
   const live = application.status !== 'IN_PROGRESS' && application.status !== 'REJECTED';
-  const parts = [placement.link, placement.promo].filter((part) => part && part.state !== 'NOT_SELECTED');
+  const parts = placementParts(placement);
+  // Обычный отклик без отмеченных ссылок: проверять нечего
+  if (!snapshot && parts.length === 0) return null;
 
   const run = async (key, action, success) => {
     setBusy(key);
@@ -97,7 +104,7 @@ const PlacementReview = ({ application, onChanged }) => {
 
   return (
     <div className={styles.section}>
-      <PlacementSummary placement={placement} />
+      <PlacementSummary placement={placement} snapshot={snapshot} />
       {parts.length === 0 ? (
         <p className={styles.partMeta}>Креатор участвует без надбавок: только рекламный ролик.</p>
       ) : (

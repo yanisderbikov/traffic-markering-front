@@ -38,6 +38,8 @@ export const emptyForm = {
   promoBenefit: '',
   linkBonusRub: '',
   promoBonusRub: '',
+  descriptionBonusRub: '',
+  commentBonusRub: '',
   retentionDays: '',
   maxRewardRub: '',
 };
@@ -52,8 +54,22 @@ export const SNAPSHOT_FIELDS = [
   'maxRewardRub',
 ];
 
+// Ссылка в описании ролика и в комментарии: надбавки у объявлений обоих способов оплаты
+export const VIDEO_LINK_FIELDS = ['descriptionBonusRub', 'commentBonusRub'];
+
 export const isSnapshotForm = (form) => form.paymentModel === 'SNAPSHOT';
 export const DEFAULT_RETENTION_DAYS = 7;
+
+const bonusOf = (form, field) => rubToKopecks(form[field]) ?? 0;
+
+export const offersVideoLinksForm = (form) => VIDEO_LINK_FIELDS.some((field) => bonusOf(form, field) > 0);
+
+// Рекламная ссылка нужна, если за неё платится хоть одна надбавка: в профиле, в описании или в комментарии
+export const needsPromoUrl = (form) =>
+  (isSnapshotForm(form) && bonusOf(form, 'linkBonusRub') > 0) || offersVideoLinksForm(form);
+
+// Срок размещения важен, когда есть надбавки за размещение
+export const usesRetention = (form) => isSnapshotForm(form) || offersVideoLinksForm(form);
 const PROMO_CODE_PATTERN = /^[\p{L}\p{N}_-]{2,64}$/u;
 
 export const FORM_FIELDS = Object.keys(emptyForm);
@@ -78,7 +94,15 @@ export const CAMPAIGN_STEPS = [
     id: 'budget',
     title: 'Бюджет',
     heading: 'Сколько платите',
-    fields: ['rateRub', 'budgetRub', 'minPayoutRub', 'minPaidRub', 'paymentModel', ...SNAPSHOT_FIELDS],
+    fields: [
+      'rateRub',
+      'budgetRub',
+      'minPayoutRub',
+      'minPaidRub',
+      'paymentModel',
+      ...SNAPSHOT_FIELDS,
+      ...VIDEO_LINK_FIELDS,
+    ],
   },
   {
     id: 'launch',
@@ -138,11 +162,11 @@ const REQUIRED = {
     message: 'Укажите порог вывода',
     filled: (form) => moneyFilled(form.minPayoutRub),
   },
-  // «Ссылка и промокод»: ссылка и код обязательны, только если за них есть надбавка
+  // Ссылка и код обязательны, только если за них есть надбавка
   promoUrl: {
     label: 'рекламная ссылка',
     message: 'Укажите рекламную ссылку — за неё платится надбавка',
-    filled: (form) => !isSnapshotForm(form) || !(rubToKopecks(form.linkBonusRub) > 0) || Boolean(form.promoUrl.trim()),
+    filled: (form) => !needsPromoUrl(form) || Boolean(form.promoUrl.trim()),
   },
   promoCode: {
     label: 'промокод',
@@ -165,6 +189,8 @@ const OPTIONAL_LABELS = {
   promoBenefit: 'выгода промокода',
   linkBonusRub: 'надбавка за ссылку',
   promoBonusRub: 'надбавка за промокод',
+  descriptionBonusRub: 'надбавка за ссылку в описании',
+  commentBonusRub: 'надбавка за ссылку в комментарии',
   retentionDays: 'срок размещения',
   maxRewardRub: 'потолок за ролик',
 };
@@ -228,7 +254,7 @@ const formatError = (form, field, { budgetError, maxPayoutPercent }) => {
       );
     case 'promoUrl': {
       const url = form.promoUrl.trim();
-      if (!isSnapshotForm(form) || !url) return '';
+      if (!url) return '';
       if (!/^https:\/\//i.test(url)) return 'Ссылка должна начинаться с https://';
       try {
         return new URL(url).hostname.includes('.') ? '' : 'В ссылке нет адреса сайта';
@@ -248,9 +274,14 @@ const formatError = (form, field, { budgetError, maxPayoutPercent }) => {
       const bonus = rubToKopecks(form[field]);
       return isSnapshotForm(form) && bonus != null && bonus < 0 ? 'Надбавка не может быть отрицательной' : '';
     }
+    case 'descriptionBonusRub':
+    case 'commentBonusRub': {
+      const bonus = rubToKopecks(form[field]);
+      return bonus != null && bonus < 0 ? 'Надбавка не может быть отрицательной' : '';
+    }
     case 'retentionDays': {
       const days = parseIntInput(form.retentionDays);
-      return isSnapshotForm(form) && days != null && (days < 1 || days > 90) ? 'От 1 до 90 дней' : '';
+      return usesRetention(form) && days != null && (days < 1 || days > 90) ? 'От 1 до 90 дней' : '';
     }
     case 'maxRewardRub':
       return isSnapshotForm(form)
@@ -416,8 +447,14 @@ export const formFromCampaign = (campaign) => ({
   promoBenefit: campaign.promoBenefit || '',
   linkBonusRub: kopecksToInput(campaign.linkBonusPerThousandKopecks),
   promoBonusRub: kopecksToInput(campaign.promoBonusPerThousandKopecks),
+  descriptionBonusRub: kopecksToInput(campaign.descriptionBonusPerThousandKopecks),
+  commentBonusRub: kopecksToInput(campaign.commentBonusPerThousandKopecks),
   retentionDays:
-    campaign.paymentModel === 'SNAPSHOT' ? intToInput(campaign.placementRetentionDays) : '',
+    campaign.paymentModel === 'SNAPSHOT' ||
+    campaign.descriptionBonusPerThousandKopecks > 0 ||
+    campaign.commentBonusPerThousandKopecks > 0
+      ? intToInput(campaign.placementRetentionDays)
+      : '',
   maxRewardRub: kopecksToInput(campaign.maxRewardPerVideoKopecks),
 });
 
@@ -443,14 +480,17 @@ export const formToRequest = (form) => ({
   endsAt: endOfDayIso(form.endsOn),
   materials: form.materials.map(materialToRequest),
   paymentModel: form.paymentModel,
+  // Рекламная ссылка и срок размещения — у обоих способов оплаты: ссылка нужна и для описания с комментарием
+  promoUrl: form.promoUrl.trim() || null,
+  descriptionBonusPerThousandKopecks: rubToKopecks(form.descriptionBonusRub),
+  commentBonusPerThousandKopecks: rubToKopecks(form.commentBonusRub),
+  placementRetentionDays: usesRetention(form) ? parseIntInput(form.retentionDays) : null,
   ...(isSnapshotForm(form)
     ? {
-        promoUrl: form.promoUrl.trim() || null,
         promoCode: form.promoCode.trim() || null,
         promoBenefit: form.promoBenefit.trim() || null,
         linkBonusPerThousandKopecks: rubToKopecks(form.linkBonusRub),
         promoBonusPerThousandKopecks: rubToKopecks(form.promoBonusRub),
-        placementRetentionDays: parseIntInput(form.retentionDays),
         maxRewardPerVideoKopecks: rubToKopecks(form.maxRewardRub),
       }
     : {}),

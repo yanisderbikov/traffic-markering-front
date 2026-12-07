@@ -7,6 +7,7 @@ import { PLATFORM_LABELS, formatDate } from '../../../shared/dictionaries';
 import { isWorldRegion } from '../../../shared/viewRegion';
 import { isAwaitingVideo, videoReminder } from '../../../shared/workReminder';
 import PlacementWork from '../Placement/PlacementWork';
+import { isSnapshotWork } from '../../../shared/placement';
 import ui from '../../../shared/ui.module.css';
 import styles from './WorkCard.module.css';
 
@@ -35,7 +36,7 @@ const STATUS_CHIP = {
 };
 
 const hintOf = (application) => {
-  if (application.placement) {
+  if (application.placement && isSnapshotWork(application)) {
     switch (application.status) {
       case 'PENDING':
         return 'Работа подана: просмотры зафиксированы на момент подачи. Ролик и надбавки проверяют.';
@@ -62,7 +63,9 @@ const hintOf = (application) => {
 };
 
 const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
-  const snapshot = Boolean(application.placement);
+  // Блок надбавок есть и у обычного отклика, если объявление платит за ссылку в описании или в комментарии
+  const withPlacement = Boolean(application.placement);
+  const snapshot = withPlacement && isSnapshotWork(application);
   const stage = stageOf(application);
   const percent = Math.round((stage / STAGES.length) * 100);
   const chip = STATUS_CHIP[application.status] || {
@@ -124,8 +127,8 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
           <span className={ui.muted}>Ставка </span>
           <b>
             {formatRubles(
-              snapshot
-                ? application.placement.selectedRatePerThousandKopecks
+              withPlacement
+                ? application.placement.selectedRatePerThousandKopecks ?? application.ratePerThousandKopecks
                 : application.ratePerThousandKopecks
             )}
           </b>
@@ -165,7 +168,7 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
       ) : (
         <p className={styles.hint}>{hintOf(application)}</p>
       )}
-      {snapshot && <PlacementWork application={application} onChanged={onChanged} />}
+      {withPlacement && <PlacementWork application={application} onChanged={onChanged} />}
       {geographyMissing && !snapshot && (
         <p className={styles.warn}>
           География просмотров недоступна: просмотры по этой работе не оплачиваются.
