@@ -21,6 +21,8 @@ import ui from '../../shared/ui.module.css';
 import styles from './CreatorEarnings.module.css';
 
 const TRON_RE = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
+// Пол суммы заявки на бэке — рубль; свой минимум вывода сервер присылает в minPayoutKopecks
+const MIN_PAYOUT_FLOOR_KOPECKS = 100;
 
 const FILTERS = [
   { value: 'all', label: 'Все' },
@@ -43,6 +45,7 @@ const CreatorEarnings = () => {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState('all');
+  const minPayout = Math.max(MIN_PAYOUT_FLOOR_KOPECKS, Number(wallet?.minPayoutKopecks) || 0);
 
   const loadWallet = useCallback(async () => {
     try {
@@ -89,9 +92,11 @@ const CreatorEarnings = () => {
       amountRub:
         amountKopecks == null || amountKopecks <= 0
           ? 'Сумма в рублях, больше нуля'
-          : amountKopecks > max
-            ? `Доступно только ${formatRubles(max)}`
-            : '',
+          : amountKopecks < minPayout
+            ? `Минимальная сумма вывода — ${formatRubles(minPayout)}`
+            : amountKopecks > max
+              ? `Доступно только ${formatRubles(max)}`
+              : '',
       address: TRON_RE.test(tronAddress)
         ? ''
         : 'Адрес TRON (TRC-20) начинается с T и состоит из 34 символов',
@@ -124,6 +129,12 @@ const CreatorEarnings = () => {
   const commissionPercent = Number(wallet?.commissionPercent) || 0;
   const payoutKopecks = rubToKopecks(amountRub);
   const canPayout = Boolean(wallet?.payoutAvailable) && balance > 0;
+  const showMinPayout = minPayout > MIN_PAYOUT_FLOOR_KOPECKS;
+  // payoutAvailable = доступно не меньше минимума и аккаунт не заблокирован: объясняем, что из двух мешает
+  const unavailableNote =
+    balance < minPayout
+      ? `Минимальная сумма вывода — ${formatRubles(minPayout)}: до неё не хватает ${formatRubles(minPayout - balance)}`
+      : 'Вывод сейчас недоступен: аккаунт заблокирован антифродом. Если это ошибка, напишите менеджеру';
   const activeFilter = FILTERS.find((item) => item.value === filter) || FILTERS[0];
   const visibleRows = activeFilter.match ? rows.filter(activeFilter.match) : rows;
   const confirmedPayouts = rows.filter(
@@ -168,7 +179,9 @@ const CreatorEarnings = () => {
               {loading ? (
                 <Skeleton width="min(22rem, 90%)" />
               ) : canPayout ? (
-                'Вывод в USDT на кошелёк TRON (TRC-20)'
+                `Вывод в USDT на кошелёк TRON (TRC-20)${showMinPayout ? ` · от ${formatRubles(minPayout)}` : ''}`
+              ) : balance > 0 && wallet?.minPayoutKopecks != null ? (
+                unavailableNote
               ) : (
                 'Пока нечего выводить: деньги появятся, когда заработанное по офферу дойдёт до его порога'
               )}
@@ -225,7 +238,11 @@ const CreatorEarnings = () => {
                   disabled={saving}
                 />
                 <FieldError>{errors.amountRub}</FieldError>
-                <span className={ui.hint}>До {formatRubles(balance)}.</span>
+                <span className={ui.hint}>
+                  {showMinPayout
+                    ? `От ${formatRubles(minPayout)} до ${formatRubles(balance)}.`
+                    : `До ${formatRubles(balance)}.`}
+                </span>
                 {payoutKopecks > 0 && (
                   <>
                     <CommissionSummary
@@ -332,6 +349,7 @@ const CreatorEarnings = () => {
             вы подтверждаете получение в истории операций.
             {commissionPercent > 0 &&
               ` Платформа удерживает комиссию ${formatPercent(commissionPercent)} из суммы вывода.`}
+            {showMinPayout && ` Минимальная сумма вывода — ${formatRubles(minPayout)}.`}
           </p>
         </section>
       </div>

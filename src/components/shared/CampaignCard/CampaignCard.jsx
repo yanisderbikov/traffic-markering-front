@@ -39,7 +39,13 @@ export const campaignAvailability = (campaign) => {
     return { open: false, label: `Приём откроется ${formatDay(campaign.startsAt)}` };
   }
   if (period === 'ended') return { open: false, label: 'Приём работ завершён' };
-  if (budgetProgress(campaign).exhausted) return { open: false, label: 'Бюджет исчерпан' };
+  // Сервер не берёт новый отклик, когда остаток бюджета не больше нуля
+  const noRemaining = campaign.remainingKopecks != null && campaign.remainingKopecks <= 0;
+  if (budgetProgress(campaign).exhausted || noRemaining) {
+    return { open: false, budgetExhausted: true, label: 'Бюджет исчерпан' };
+  }
+  // Последнее слово за сервером: он знает то, чего не видно по карточке (часы, свежий остаток бюджета)
+  if (campaign.acceptingApplications === false) return { open: false, label: 'Приём работ закрыт' };
   return {
     open: true,
     label: campaign.endsAt ? `Приём открыт до ${formatDay(campaign.endsAt)}` : 'Приём работ открыт',

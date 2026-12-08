@@ -7,6 +7,7 @@ import {
   formatDate,
   operationStatusLabel,
 } from '../../../shared/dictionaries';
+import ui from '../../../shared/ui.module.css';
 import styles from './OperationRows.module.css';
 
 const STATUS_CLASS = {
@@ -33,6 +34,26 @@ export const StatusBadge = ({ type, status, description }) => (
     {operationStatusLabel(type, status) || description || status}
   </span>
 );
+
+/** Кто из финансистов взял выплату в работу: у PENDING заполненный processedByName значит «взята». */
+export const payoutTakenBy = (operation) =>
+  operation?.type === 'PAYOUT' && operation?.status === 'PENDING'
+    ? operation.processedByName || null
+    : null;
+
+export const TakenBadge = ({ name }) => (
+  <span className={`${styles.status} ${styles.statusTaken}`}>в работе у {name}</span>
+);
+
+export const LoadMoreRows = ({ hasMore, loading, onClick, note }) =>
+  hasMore ? (
+    <div className={styles.more}>
+      {note && <span className={styles.moreNote}>{note}</span>}
+      <button type="button" className={ui.btnSecondary} onClick={onClick} disabled={loading}>
+        {loading ? 'Загружаем…' : 'Показать ещё'}
+      </button>
+    </div>
+  ) : null;
 
 export const FlowPoint = ({ point }) =>
   point ? (
@@ -116,6 +137,7 @@ const OperationRows = ({ rows, loading, error, linkFor, emptyText }) => {
       <HeaderRow />
       {rows.map((row) => {
         const closed = ['REJECTED', 'CANCELLED', 'EXPIRED'].includes(row.status);
+        const takenBy = payoutTakenBy(row);
         return (
           <Link key={row.publicId} to={linkFor(row)} className={styles.row} role="row">
             <span className={styles.date} role="cell">
@@ -140,6 +162,11 @@ const OperationRows = ({ rows, loading, error, linkFor, emptyText }) => {
             </span>
             <span role="cell" className={styles.statusCell}>
               <StatusBadge type={row.type} status={row.status} description={row.statusDescription} />
+              {takenBy && (
+                <span className={styles.taken} title={`В работе у ${takenBy}`}>
+                  в работе у {takenBy}
+                </span>
+              )}
             </span>
           </Link>
         );

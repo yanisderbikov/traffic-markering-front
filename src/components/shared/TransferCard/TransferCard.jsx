@@ -2,7 +2,7 @@ import React from 'react';
 import toast from 'react-hot-toast';
 import { formatRubles, signedRubles } from '../../../shared/money';
 import { WALLET_TRANSACTION_LABELS, formatDate } from '../../../shared/dictionaries';
-import { MoneyFlow, StatusBadge } from '../OperationRows/OperationRows';
+import { MoneyFlow, StatusBadge, TakenBadge, payoutTakenBy } from '../OperationRows/OperationRows';
 import Icon from '../Icon/Icon';
 import Skeleton from '../Skeleton/Skeleton';
 import styles from './TransferCard.module.css';
@@ -66,6 +66,7 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
 
   const isPayout = transaction.type === 'PAYOUT';
   const isTopUp = transaction.type === 'TOP_UP';
+  const takenBy = payoutTakenBy({ ...transaction, processedByName: transfer?.processedByName });
   const showBalanceAfter = !isTopUp || SETTLED_STATUSES.includes(transaction.status);
   const timeline = [
     { label: 'Создана', at: transaction.createdAt },
@@ -96,11 +97,14 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
             {signedRubles(transaction.amountKopecks)}
           </span>
         </div>
-        <StatusBadge
-          type={transaction.type}
-          status={transaction.status}
-          description={transaction.statusDescription}
-        />
+        <div className={styles.badges}>
+          <StatusBadge
+            type={transaction.type}
+            status={transaction.status}
+            description={transaction.statusDescription}
+          />
+          {takenBy && <TakenBadge name={takenBy} />}
+        </div>
       </div>
 
       <dl className={styles.facts}>

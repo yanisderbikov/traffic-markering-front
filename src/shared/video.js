@@ -24,3 +24,10 @@ export const detectPlatform = (url) => {
   );
   return match ? match.platform : null;
 };
+
+// Отказ сервера по самой ссылке или ролику (не распознали ссылку, чужой аккаунт, старый ролик) показываем под
+// полем ссылки. Отказ по тематике тоже упоминает ролик, но у тематики своё поле
+export const videoLinkError = (err) => {
+  const message = err?.response?.status === 400 ? err.response.data?.message || '' : '';
+  return /ссылк|ролик/i.test(message) && !/тематик/i.test(message) ? message : '';
+};

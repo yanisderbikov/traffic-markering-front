@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import apiClient from '../../apiClient';
+import { errorMessage } from '../../shared/auth';
 import MaterialList from '../shared/MaterialList/MaterialList';
 import SegmentComparison from '../shared/SegmentComparison/SegmentComparison';
 import SocialIcon from '../shared/SocialIcon/SocialIcon';
@@ -165,9 +166,10 @@ const CampaignPage = () => {
       toast.success('Оффер в работе — снимите ролик и пришлите ссылку в «Моих работах»');
       navigate('/app/applications');
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || err?.message || 'Не удалось взять оффер в работу'
-      );
+      toast.error(errorMessage(err, 'Не удалось взять оффер в работу'));
+      // Оффер мог закрыться, пока страница открыта: 409 — кончился бюджет, 400 — пауза или истёк срок приёма.
+      // Обновляем карточку — кнопка заблокируется
+      if ([400, 409].includes(err?.response?.status)) loadCampaign();
     } finally {
       setTaking(false);
     }
@@ -295,13 +297,21 @@ const CampaignPage = () => {
     );
   };
 
+  const closedNote = `${
+    availability.budgetExhausted
+      ? 'Бюджет объявления исчерпан — новые отклики не принимаются.'
+      : 'Объявление сейчас не принимает отклики.'
+  } ${workInProgress ? 'Взятая работа — в «Моих работах».' : 'Загляните в другие офферы.'}`;
+
   const ctaNote = !authorized
     ? 'Откликаются креаторы. Регистрация занимает минуту, пароль не нужен.'
     : !isCreator
       ? `Вы вошли как ${role === 'CUSTOMER' ? 'рекламодатель' : 'администратор'}. Отклики оставляют креаторы.`
-      : workInProgress
-        ? 'Оффер уже у вас в работе. Пришлите ссылку, как только ролик выйдет.'
-        : 'Ссылку на ролик пришлёте позже — оффер сохранится в «Моих работах».';
+      : !availability.open
+        ? closedNote
+        : workInProgress
+          ? 'Оффер уже у вас в работе. Пришлите ссылку, как только ролик выйдет.'
+          : 'Ссылку на ролик пришлёте позже — оффер сохранится в «Моих работах».';
 
   return (
     <div className={ui.page}>

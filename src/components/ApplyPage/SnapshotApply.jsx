@@ -14,7 +14,8 @@ import { campaignRates, rateVariants, workRates } from '../../shared/placement';
 import { hasContentRates } from '../../shared/contentRates';
 import ContentTopicPicker from '../shared/ContentTopicPicker/ContentTopicPicker';
 import SubmitConfirmDialog from '../shared/SubmitConfirmDialog/SubmitConfirmDialog';
-import { detectPlatform } from '../../shared/video';
+import { detectPlatform, videoLinkError } from '../../shared/video';
+import { useRateLimitCooldown } from '../../shared/useCooldown';
 import ui from '../../shared/ui.module.css';
 import placementStyles from '../shared/Placement/Placement.module.css';
 import styles from './ApplyPage.module.css';
@@ -86,8 +87,9 @@ const QuoteView = ({ quote }) => (
  * Подача работы «ссылка и промокод»: вариант участия → материалы → ролик → расчёт по свежему
  * снимку просмотров → доказательства → подача. Просмотры фиксируются в момент подачи.
  */
-const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accounts }) => {
+const SnapshotApply = ({ campaign, workInProgress, onWorkChange, onCampaignStale, locked, accounts }) => {
   const navigate = useNavigate();
+  const quoteCooldown = useRateLimitCooldown();
   const [busy, setBusy] = useState(null);
   const [videoUrl, setVideoUrl] = useState(workInProgress?.videoUrl || '');
   const [videoError, setVideoError] = useState('');
@@ -115,6 +117,8 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
     accounts === null ||
     accounts.some((account) => account.platform === platform && account.status === 'ACTIVE');
   const needLinkProof = quote?.withLink && quote.linkCheckState !== 'FOUND';
+  // Бюджет исчерпан: новый отклик сервер не примет (409), а уже взятую работу подать можно
+  const acceptingNew = campaign.acceptingApplications !== false;
 
   const take = async () => {
     const variant = variants.find((item) => item.key === pendingVariant) || variants[0];
@@ -130,6 +134,7 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
       toast.success('Оффер в работе: материалы ниже');
     } catch (err) {
       setFormError(errorMessage(err, 'Не удалось взять оффер в работу'));
+      if (err?.response?.status === 409) onCampaignStale?.();
     } finally {
       setBusy(null);
     }
@@ -158,6 +163,7 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
   };
 
   const calculate = async () => {
+    if (quoteCooldown.active) return;
     const url = videoUrl.trim();
     if (!url) {
       setVideoError('Укажите ссылку на ролик');
@@ -173,6 +179,7 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
     }
     setBusy('quote');
     setFormError('');
+    setVideoError('');
     setQuote(null);
     try {
       const res = await apiClient.api.quoteWork(workInProgress.id, {
@@ -181,7 +188,11 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
       });
       setQuote(res.data);
     } catch (err) {
-      setFormError(errorMessage(err, 'Не удалось рассчитать работу'));
+      const linkError = videoLinkError(err);
+      if (linkError) setVideoError(linkError);
+      else setFormError(errorMessage(err, 'Не удалось рассчитать работу'));
+      // Лимит расчётов: заново — только по кнопке, когда пройдёт пауза
+      quoteCooldown.trip(err);
     } finally {
       setBusy(null);
     }
@@ -226,7 +237,8 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
     }
   };
 
-  const disabled = inactive || busy !== null;
+  // locked: оффер не активен или закрыт для новых откликов, а взятой работы нет — выбирать и брать нечего
+  const disabled = locked || busy !== null;
 
   return (
     <>
@@ -250,11 +262,13 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
           {hasContentRates(campaign)
             ? 'Базовая ставка зависит от тематики ролика — указана наибольшая, тематику выберете при расчёте. '
             : ''}
-          {placement
-            ? 'Вариант можно менять, пока работа не подана.'
-            : 'Нет возможности поставить ссылку или закрепить комментарий — выберите вариант без этого.'}
+          {locked
+            ? ''
+            : placement
+              ? 'Вариант можно менять, пока работа не подана.'
+              : 'Нет возможности поставить ссылку или закрепить комментарий — выберите вариант без этого.'}
         </p>
-        {!placement && (
+        {!placement && acceptingNew && (
           <div className={styles.actions}>
             <button type="button" className={ui.btnPrimary} onClick={take} disabled={disabled}>
               {busy === 'take' ? 'Берём в работу…' : 'Взять оффер и получить материалы'}
@@ -329,9 +343,15 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
                 type="button"
                 className={quote ? ui.btnSecondary : ui.btnPrimary}
                 onClick={calculate}
-                disabled={disabled}
+                disabled={disabled || quoteCooldown.active}
               >
-                {busy === 'quote' ? 'Считаем просмотры…' : quote ? 'Рассчитать заново' : 'Рассчитать'}
+                {busy === 'quote'
+                  ? 'Считаем просмотры…'
+                  : quoteCooldown.active
+                    ? quoteCooldown.wait('Рассчитать')
+                    : quote
+                      ? 'Рассчитать заново'
+                      : 'Рассчитать'}
               </button>
             </div>
             {quote && <QuoteView quote={quote} />}
@@ -401,7 +421,8 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
         </>
       )}
 
-      {formError && <p className={ui.errorText}>{formError}</p>}
+      {/* Отказ «бюджет исчерпан» при взятии уже объясняет плашка над формой — не повторяем его */}
+      {formError && (placement || acceptingNew) && <p className={ui.errorText}>{formError}</p>}
 
       {placement && (
         <div className={styles.actions}>

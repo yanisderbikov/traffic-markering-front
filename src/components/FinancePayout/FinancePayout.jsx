@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import apiClient from '../../apiClient';
 import TransferCard, { TransferCardSkeleton } from '../shared/TransferCard/TransferCard';
+import { payoutTakenBy } from '../shared/OperationRows/OperationRows';
 import { SkeletonPageHead } from '../shared/Skeleton/Skeleton';
 import ProofUploader from '../shared/ProofUploader/ProofUploader';
 import FieldError from '../shared/FieldError/FieldError';
@@ -11,11 +12,17 @@ import Icon from '../shared/Icon/Icon';
 import UsdtQuote from '../shared/UsdtQuote/UsdtQuote';
 import { errorMessage } from '../../shared/auth';
 import { formatRubles } from '../../shared/money';
+import { useSession } from '../../shared/session';
 import ui from '../../shared/ui.module.css';
 import styles from './FinancePayout.module.css';
 
+const isConflict = (err) => err?.response?.status === 409;
+// Бэк без POST /payouts/{id}/take (выкатили фронт раньше или бэк откатили) отвечает 404 или 405
+const isMissingEndpoint = (err) => [404, 405].includes(err?.response?.status);
+
 const FinancePayout = () => {
   const { payoutId } = useParams();
+  const session = useSession();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
@@ -25,6 +32,7 @@ const FinancePayout = () => {
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [takeUnsupported, setTakeUnsupported] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -46,6 +54,41 @@ const FinancePayout = () => {
   const transferKopecks =
     detail?.transfer?.transferKopecks ?? Math.abs(detail?.transaction?.amountKopecks ?? 0);
   const amount = formatRubles(transferKopecks);
+
+  // 409 — заявку взял другой финансист, креатор её отменил или она уже не в ожидании: текст сервера
+  // показываем всплывашкой, а заявку перечитываем, чтобы карточка показала, что с ней на самом деле
+  const fail = (err, fallback) => {
+    const message = errorMessage(err, fallback);
+    if (isConflict(err)) {
+      toast.error(message);
+      load();
+    } else {
+      setError(message);
+    }
+  };
+
+  const take = async () => {
+    if (
+      !window.confirm(
+        'Взять заявку в работу? Креатор больше не сможет её отменить, а отправить или отклонить её сможете только вы.'
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await apiClient.api.takePayout(payoutId);
+      setDetail(res.data);
+      toast.success('Заявка у вас в работе — переводите USDT');
+    } catch (err) {
+      // Сервер ещё не умеет брать заявку в работу — отправка работает и без этого шага, открываем форму как раньше
+      if (isMissingEndpoint(err)) setTakeUnsupported(true);
+      else fail(err, 'Не удалось взять заявку в работу');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const markSent = async () => {
     const nextErrors = {
@@ -71,7 +114,7 @@ const FinancePayout = () => {
       setComment('');
       toast.success('Заявка отмечена отправленной');
     } catch (err) {
-      setError(errorMessage(err, 'Не удалось отметить заявку'));
+      fail(err, 'Не удалось отметить заявку');
     } finally {
       setBusy(false);
     }
@@ -92,6 +135,7 @@ const FinancePayout = () => {
       toast.success('Заявка отклонена, деньги возвращены креатору');
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось отклонить заявку'));
+      if (isConflict(err)) load();
     } finally {
       setBusy(false);
     }
@@ -125,6 +169,12 @@ const FinancePayout = () => {
 
   const transaction = detail.transaction;
   const status = transaction.status;
+  const takenBy = payoutTakenBy({ ...transaction, processedByName: detail.transfer?.processedByName });
+  // Сверка по имени только решает, что показать: отправить или отклонить чужую заявку не даст сервер (409)
+  const myName = session.user?.name;
+  const takenByOther = Boolean(takenBy && myName && takenBy !== myName);
+  const canSend = status === 'PENDING' && (takenBy ? !takenByOther : takeUnsupported);
+  const errorLine = error && <p className={ui.errorText}>{error}</p>;
 
   return (
     <div className={`${ui.page} ${styles.narrow}`}>
@@ -137,10 +187,46 @@ const FinancePayout = () => {
       </header>
 
       <TransferCard detail={detail} showOwner>
-        {status === 'PENDING' && (
+        {status === 'PENDING' && !takenBy && !takeUnsupported && (
+          <div className={styles.sendForm}>
+            <h2 className={ui.cardTitle}>Взять в работу</h2>
+            <p className={styles.formText}>
+              Перед переводом возьмите заявку в работу: креатор больше не сможет её отменить и
+              вернуть деньги в баланс, а другой финансист не отправит её второй раз. После этого
+              откроется форма отправки USDT.
+            </p>
+            {errorLine}
+            <div className={styles.actions}>
+              <button type="button" className={ui.btnPrimary} onClick={take} disabled={busy}>
+                {busy ? 'Берём…' : 'Взять в работу'}
+              </button>
+              <button type="button" className={ui.btnDanger} onClick={reject} disabled={busy}>
+                Отклонить
+              </button>
+            </div>
+          </div>
+        )}
+        {status === 'PENDING' && takenByOther && (
+          <div className={styles.sendForm}>
+            <p className={styles.formText}>
+              Заявка в работе у {takenBy}: отправить USDT или отклонить её может только тот, кто её
+              взял. Если заявку нужно передать — договоритесь с коллегой. Если {takenBy} — это вы
+              (например, недавно меняли имя), обновите данные кабинета.
+            </p>
+            <div className={styles.actions}>
+              <button type="button" className={ui.btnSecondary} onClick={session.reload}>
+                Обновить
+              </button>
+            </div>
+          </div>
+        )}
+        {canSend && (
           <div className={styles.sendForm}>
             <h2 className={ui.cardTitle}>Отправка USDT</h2>
             <p className={styles.formText}>
+              {takenBy
+                ? 'Заявка у вас в работе — креатор её уже не отменит. '
+                : 'Взять заявку в работу сейчас нельзя — отправляйте без этого шага. Пока отправка не отмечена, креатор может отменить заявку: перед переводом обновите страницу и убедитесь, что она ещё в ожидании. '}
               Переведите {amount} в USDT (TRC-20) на адрес выше, укажите номер транзакции и
               приложите скриншот — заявка перейдёт в ожидание подтверждения от креатора.
             </p>
@@ -188,7 +274,7 @@ const FinancePayout = () => {
                 disabled={busy}
               />
             </Field>
-            {error && <p className={ui.errorText}>{error}</p>}
+            {errorLine}
             <div className={styles.actions}>
               <button type="button" className={ui.btnPrimary} onClick={markSent} disabled={busy}>
                 {busy ? 'Сохраняем…' : 'Отправлено'}

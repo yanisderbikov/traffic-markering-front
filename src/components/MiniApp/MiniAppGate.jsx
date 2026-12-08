@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AuthLayout from '../shared/AuthLayout/AuthLayout';
 import { isMiniApp, miniAppApi, startPath, webApp } from '../../shared/miniApp';
-import { applyAuth, rememberPendingTelegram, telegramAuthApi } from '../../shared/telegramAuth';
+import { announceTelegramAttach, applyAuth, attachTelegram, rememberPendingTelegram } from '../../shared/telegramAuth';
 import { storedReferralCode } from '../../shared/referral';
 import { errorMessage } from '../../shared/auth';
 import { useSession } from '../../shared/session';
@@ -34,15 +34,23 @@ const MiniAppLogin = ({ children }) => {
   const started = useRef(false);
   const initData = webApp()?.initData || '';
 
-  const finish = useCallback(
-    (result) => {
-      applyAuth(result.auth);
-      const target = startPath(result.startParam);
+  // В кабинет: на страницу из ссылки t.me/бот/app?startapp=…, а со входных страниц — в /app
+  const enter = useCallback(
+    (startParam) => {
+      const target = startPath(startParam);
       if (target) navigate(target, { replace: true });
       else if (ENTRY_PATHS.has(location.pathname)) navigate('/app', { replace: true });
       setState({ status: 'ready' });
     },
     [navigate, location.pathname]
+  );
+
+  const finish = useCallback(
+    (result) => {
+      applyAuth(result.auth);
+      enter(result.startParam);
+    },
+    [enter]
   );
 
   useEffect(() => {
@@ -83,7 +91,25 @@ const MiniAppLogin = ({ children }) => {
       if (result.status === 'NEED_EMAIL') {
         if (apiClient.hasLiveToken()) {
           // Уже вошли по почте в этом окне — привязываем сразу и входим заново уже через Telegram
-          await telegramAuthApi.attach(result.secret);
+          const attached = await attachTelegram(result.secret, result.telegram);
+          if (attached.status === 409) {
+            // К аккаунту привязан другой Telegram — повтор не поможет
+            if (session.user?.telegramOnly) {
+              // Учётка без почты: её Telegram не отвязать, а пускать в неё из чужого Telegram незачем.
+              // Остаёмся на выборе — здесь можно создать свой аккаунт
+              toast.error(
+                `В аккаунт «${session.user.name}» входят через другой Telegram, этот к нему не привязать. ` +
+                  'Создайте новый аккаунт или откройте приложение из того Telegram.',
+                { duration: 10000 }
+              );
+              return;
+            }
+            // Вошли по почте — пускаем в кабинет, отвязать старый Telegram можно в профиле, об этом скажет тост
+            announceTelegramAttach(attached);
+            enter(result.startParam);
+            return;
+          }
+          if (attached.error) throw new Error(attached.error);
           const again = await miniAppApi.login(initData);
           if (again.status === 'DONE') {
             toast.success('Telegram привязан к аккаунту');

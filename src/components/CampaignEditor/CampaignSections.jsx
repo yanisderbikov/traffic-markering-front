@@ -7,7 +7,9 @@ import Icon from '../shared/Icon/Icon';
 import Skeleton from '../shared/Skeleton/Skeleton';
 import { VIDEO_PLATFORMS } from '../../shared/video';
 import {
+  DEFAULT_VIEW_REGION,
   VIEW_REGIONS,
+  isWorldRegion,
   viewRegionLabel,
 } from '../../shared/viewRegion';
 import { formatRubles, formatViews, rubToKopecks } from '../../shared/money';
@@ -18,6 +20,7 @@ import PlacementRates from '../shared/Placement/PlacementRates';
 import { commentTemplate } from '../../shared/placement';
 import {
   DEFAULT_RETENTION_DAYS,
+  LOOSEN_ONLY_HINT,
   MATERIALS_MAX,
   CONTENT_RATES_MAX,
   hasContentRates,
@@ -478,7 +481,9 @@ export const BriefFields = ({ editor }) => {
       <div className={styles.field}>
         <FieldLabel field="materials">Бриф и материалы</FieldLabel>
         <span className={ui.hint}>
-          PDF, изображения, архив до 100 МБ или ссылка. Всего до {MATERIALS_MAX} материалов.
+          Документы, PDF, таблицы, презентации, изображения, видео, аудио, шрифты и архивы до 100 МБ
+          или ссылка. Всего до {MATERIALS_MAX} материалов. SVG, HTML, скрипты и редкие форматы
+          заархивируйте в ZIP.
         </span>
         <MaterialList
           materials={form.materials}
@@ -541,7 +546,10 @@ export const BriefFields = ({ editor }) => {
 };
 
 export const TermsFields = ({ editor }) => {
-  const { form, errors } = editor;
+  const { form, errors, campaign, termsLocked } = editor;
+  const savedRegion = campaign.viewRegion || DEFAULT_VIEW_REGION;
+  // По поданным роликам регион можно только расширить: сузить его — урезать оплату задним числом
+  const narrows = (region) => termsLocked && region !== savedRegion && !isWorldRegion(region);
 
   return (
     <>
@@ -585,6 +593,7 @@ export const TermsFields = ({ editor }) => {
                 aria-checked={selected}
                 className={selected ? ui.chipActive : ui.chip}
                 onClick={() => editor.setViewRegion(region)}
+                disabled={narrows(region) && !selected}
               >
                 {viewRegionLabel(region)}
               </button>
@@ -594,6 +603,7 @@ export const TermsFields = ({ editor }) => {
         <FieldError>{errors.viewRegion}</FieldError>
         <span className={ui.hint}>
           Оплачиваются только просмотры из выбранного региона; «весь мир» — все просмотры.
+          {termsLocked ? ` ${LOOSEN_ONLY_HINT}: регион — только расширить.` : ''}
         </span>
       </div>
 
@@ -661,6 +671,9 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
     prefillRate,
     fillAvailableBudget,
     topic,
+    launchTerms,
+    termsLocked,
+    spentKopecks,
   } = editor;
   const launched = campaign.status !== 'DRAFT';
   const minPaidViews = minPaidViewsFor(form.minPaidRub, form.rateRub);
@@ -709,6 +722,14 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
       </span>
     </div>
     {hasContentRates(form) && <ContentRatesField editor={editor} snapshot={snapshot} />}
+    {termsLocked && (
+      <p className={ui.hintWarn}>
+        {LOOSEN_ONLY_HINT}: по объявлению уже поданы ролики. Порог оплаты в просмотрах
+        {campaign.minPaidViews > 0 ? ` (сейчас ${formatViews(campaign.minPaidViews)})` : ''} и порог
+        вывода можно только снизить, потолок за ролик — только поднять или убрать. Для более строгих
+        условий запустите новое объявление.
+      </p>
+    )}
     <div className={styles.fieldGrid}>
       {!hasContentRates(form) && (
       <div className={styles.field}>
@@ -774,6 +795,13 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
             Финансы
           </Link>
         </span>
+        {!launchTerms && (
+          <span className={ui.hint}>
+            На паузе и после завершения бюджет можно уменьшить до уже начисленного
+            {spentKopecks > 0 ? ` — ${formatRubles(spentKopecks)}` : ''}: остаток вернётся в кошелёк.
+            Минимальный бюджет проверим при запуске.
+          </span>
+        )}
       </div>
       <div className={styles.field}>
         <FieldLabel field="minPayoutRub" htmlFor="campaign-min-payout">
@@ -783,9 +811,9 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
         <FieldError>{errors.minPayoutRub}</FieldError>
         <span className={ui.hint}>
           Заработанное по кампании уходит в кошелёк креатора, когда накопится эта сумма.
-          {maxPayoutPercent ? ` Не больше ${maxPayoutPercent}% бюджета` : ''}
-          {maxPayoutKopecks != null ? ` — до ${formatRubles(maxPayoutKopecks)}` : ''}
-          {maxPayoutPercent ? '.' : ''}
+          {launchTerms && maxPayoutPercent ? ` Не больше ${maxPayoutPercent}% бюджета` : ''}
+          {launchTerms && maxPayoutKopecks != null ? ` — до ${formatRubles(maxPayoutKopecks)}` : ''}
+          {launchTerms && maxPayoutPercent ? '.' : ''}
         </span>
       </div>
       <div className={styles.field}>

@@ -7,6 +7,7 @@ import { formatDate } from '../../../shared/dictionaries';
 import { formatDay } from '../../../shared/dates';
 import { formatRubles, formatViews } from '../../../shared/money';
 import { PLACEMENT_CHIP } from '../../../shared/placement';
+import { useRateLimitCooldown } from '../../../shared/useCooldown';
 import ui from '../../../shared/ui.module.css';
 import styles from './Placement.module.css';
 
@@ -66,6 +67,7 @@ const PlacementReview = ({ application, onChanged }) => {
   const placement = application.placement;
   const [busy, setBusy] = useState(null);
   const [rejecting, setRejecting] = useState(null);
+  const recheckCooldown = useRateLimitCooldown();
   if (!placement) return null;
 
   const live = application.status !== 'IN_PROGRESS' && application.status !== 'REJECTED';
@@ -80,6 +82,8 @@ const PlacementReview = ({ application, onChanged }) => {
       await onChanged?.();
     } catch (err) {
       toast.error(errorMessage(err, 'Не удалось сохранить решение'));
+      // 429 отдаёт только проверка профиля: повтор — по кнопке, когда пройдёт пауза
+      recheckCooldown.trip(err);
     } finally {
       setBusy(null);
     }
@@ -136,9 +140,13 @@ const PlacementReview = ({ application, onChanged }) => {
                       type="button"
                       className={`${ui.btnSecondary} ${ui.btnSmall}`}
                       onClick={recheck}
-                      disabled={busy !== null}
+                      disabled={busy !== null || recheckCooldown.active}
                     >
-                      {busy === 'check' ? 'Проверяем…' : 'Проверить профиль'}
+                      {busy === 'check'
+                        ? 'Проверяем…'
+                        : recheckCooldown.active
+                          ? recheckCooldown.wait('Проверить')
+                          : 'Проверить профиль'}
                     </button>
                   )}
                 </div>
