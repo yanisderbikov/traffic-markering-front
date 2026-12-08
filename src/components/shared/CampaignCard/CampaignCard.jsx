@@ -48,15 +48,26 @@ export const campaignAvailability = (campaign) => {
 
 const TicketStub = () => <div className={styles.stub} aria-hidden="true" />;
 
-// «Ссылка и промокод»: на доске показываем полную ставку — с обеими надбавками
-const bonusOf = (campaign, offered, value) =>
-  campaign.paymentModel === 'SNAPSHOT' && offered !== false ? value ?? 0 : 0;
+// На доске показываем полную ставку — со всеми надбавками. Ссылка и промокод в профиле и закрепе —
+// только у «ссылки и промокода», ссылка в описании и в комментарии — у обоих способов оплаты
+const bonusOf = (offered, value) => (offered !== false ? value ?? 0 : 0);
+
+const bonusesOf = (campaign) => {
+  const snapshot = campaign.paymentModel === 'SNAPSHOT';
+  const placement = snapshot
+    ? bonusOf(campaign.offersLink, campaign.linkBonusPerThousandKopecks) +
+      bonusOf(campaign.offersPromo, campaign.promoBonusPerThousandKopecks)
+    : 0;
+  const videoLinks =
+    bonusOf(campaign.offersDescription, campaign.descriptionBonusPerThousandKopecks) +
+    bonusOf(campaign.offersComment, campaign.commentBonusPerThousandKopecks);
+  return { placement, videoLinks, total: placement + videoLinks };
+};
 
 const CampaignCard = ({ campaign, application, to, index }) => {
-  const bonusRate =
-    bonusOf(campaign, campaign.offersLink, campaign.linkBonusPerThousandKopecks) +
-    bonusOf(campaign, campaign.offersPromo, campaign.promoBonusPerThousandKopecks);
   if (!campaign) return null;
+  const bonuses = bonusesOf(campaign);
+  const bonusRate = bonuses.total;
 
   const customer = campaign.customerCompany || campaign.customerName || 'Заказчик';
   const target = to || `/campaigns/${campaign.publicId}`;
@@ -106,7 +117,11 @@ const CampaignCard = ({ campaign, application, to, index }) => {
           <span className={styles.rateUnit}>
             за 1 000 просмотров
             {hasContentRates(campaign) ? ' · по тематике ролика' : ''}
-            {bonusRate > 0 ? ' · со ссылкой и промокодом' : ''}
+            {bonuses.placement > 0
+              ? ' · со ссылкой и промокодом'
+              : bonuses.videoLinks > 0
+                ? ' · со ссылкой под роликом'
+                : ''}
           </span>
         </p>
 

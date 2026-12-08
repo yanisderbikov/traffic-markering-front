@@ -7,6 +7,7 @@ import { SkeletonPageHead } from '../shared/Skeleton/Skeleton';
 import ProofUploader from '../shared/ProofUploader/ProofUploader';
 import Field from '../shared/Field/Field';
 import Icon from '../shared/Icon/Icon';
+import ManagerLink from '../shared/ManagerLink/ManagerLink';
 import UsdtQuote from '../shared/UsdtQuote/UsdtQuote';
 import { errorMessage } from '../../shared/auth';
 import { formatRubles } from '../../shared/money';
@@ -298,8 +299,8 @@ const OperationPage = ({ scope = 'earnings' }) => {
         {config.customerActions && isTopUp && isExpired && (
           <div className={styles.actions}>
             <p className={styles.actionText}>
-              Время на оплату вышло — заявка просрочена. Если вы уже перевели деньги, напишите
-              менеджеру финансов. Иначе создайте новую заявку: курс и сумма к переводу пересчитаются.
+              Время на оплату вышло — заявка просрочена. Если вы уже перевели деньги, напишите{' '}
+              <ManagerLink />. Иначе создайте новую заявку: курс и сумма к переводу пересчитаются.
             </p>
             <Link to="/app/wallet" className={ui.btnPrimary}>
               Новая заявка
@@ -310,7 +311,7 @@ const OperationPage = ({ scope = 'earnings' }) => {
           <div className={styles.actions}>
             <p className={styles.actionText}>
               Время на подтверждение вышло — вывод просрочен. Если деньги не пришли на кошелёк,
-              напишите менеджеру финансов: он проверит перевод и при необходимости вернёт сумму на
+              напишите <ManagerLink />: он проверит перевод и при необходимости вернёт сумму на
               баланс.
             </p>
           </div>

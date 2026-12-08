@@ -9,6 +9,10 @@ export const SNAPSHOT = 'SNAPSHOT';
 
 export const isSnapshot = (item) => item?.paymentModel === SNAPSHOT;
 
+// Работа «ссылки и промокода»; у старых откликов без paymentModel узнаём по блоку надбавок
+export const isSnapshotWork = (application) =>
+  application?.paymentModel ? application.paymentModel === SNAPSHOT : Boolean(application?.placement);
+
 export const PROOF_TYPES = [
   'image/jpeg',
   'image/png',
@@ -39,21 +43,55 @@ export const rateVariants = ({ base = 0, link = 0, promo = 0 }) =>
 export const variantRate = ({ base = 0, link = 0, promo = 0 }, withLink, withPromo) =>
   base + (withLink ? link : 0) + (withPromo ? promo : 0);
 
-// Ставки объявления: в карточке объявления надбавки приходят только если объявление их предлагает
+// В карточке объявления флаг offers* есть, на доске — нет: там невыданная надбавка просто 0
+const offered = (flag, value) => (flag !== false ? value ?? 0 : 0);
+
+// Ставки объявления: надбавки приходят только если объявление их предлагает.
+// Ссылка в описании и в комментарии — у объявлений обоих способов оплаты
 export const campaignRates = (campaign) => ({
   base: campaign?.ratePerThousandKopecks ?? 0,
-  link: campaign?.offersLink ? campaign.linkBonusPerThousandKopecks ?? 0 : 0,
-  promo: campaign?.offersPromo ? campaign.promoBonusPerThousandKopecks ?? 0 : 0,
+  link: offered(campaign?.offersLink, campaign?.linkBonusPerThousandKopecks),
+  promo: offered(campaign?.offersPromo, campaign?.promoBonusPerThousandKopecks),
+  description: offered(campaign?.offersDescription, campaign?.descriptionBonusPerThousandKopecks),
+  comment: offered(campaign?.offersComment, campaign?.commentBonusPerThousandKopecks),
 });
 
-// Ставки, зафиксированные в работе креатора, когда он брал оффер
+// Ставки, зафиксированные в работе креатора
 export const workRates = (placement) => ({
   base: placement?.baseRatePerThousandKopecks ?? 0,
   link: placement?.link?.offered ? placement.linkBonusPerThousandKopecks ?? 0 : 0,
   promo: placement?.promo?.offered ? placement.promoBonusPerThousandKopecks ?? 0 : 0,
+  description: placement?.description?.offered ? placement.descriptionBonusPerThousandKopecks ?? 0 : 0,
+  comment: placement?.comment?.offered ? placement.commentBonusPerThousandKopecks ?? 0 : 0,
 });
 
-export const fullRate = (rates) => rates.base + rates.link + rates.promo;
+export const fullRate = (rates) =>
+  rates.base + rates.link + rates.promo + (rates.description ?? 0) + (rates.comment ?? 0);
+
+// Надбавки за ссылку под роликом: отмечаются при подаче, независимо от варианта участия
+export const VIDEO_LINKS = [
+  {
+    kind: 'DESCRIPTION',
+    flag: 'withDescriptionLink',
+    rateKey: 'description',
+    label: 'Ссылка в описании ролика',
+    short: 'за ссылку в описании',
+  },
+  {
+    kind: 'COMMENT',
+    flag: 'withCommentLink',
+    rateKey: 'comment',
+    label: 'Ссылка в комментарии под роликом',
+    short: 'за ссылку в комментарии',
+  },
+];
+
+export const videoLinkOptions = (rates) =>
+  VIDEO_LINKS.map((option) => ({ ...option, bonus: rates?.[option.rateKey] ?? 0 })).filter(
+    (option) => option.bonus > 0
+  );
+
+export const offersVideoLinks = (rates) => videoLinkOptions(rates).length > 0;
 
 export const rateRange = (rates) => {
   const full = fullRate(rates);
@@ -73,7 +111,17 @@ export const PLACEMENT_CHIP = {
 export const PLACEMENT_KIND_LABEL = {
   LINK: 'Ссылка в профиле',
   PROMO: 'Промокод в закрепе',
+  DESCRIPTION: 'Ссылка в описании ролика',
+  COMMENT: 'Ссылка в комментарии',
 };
+
+// Все надбавки работы в одном порядке; невыбранные отбрасываются
+export const placementParts = (placement) =>
+  placement
+    ? [placement.link, placement.promo, placement.description, placement.comment].filter(
+        (part) => part && part.state && part.state !== 'NOT_SELECTED'
+      )
+    : [];
 
 export const commentTemplate = ({ code, benefit, withLink }) =>
   [

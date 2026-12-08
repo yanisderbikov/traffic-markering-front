@@ -1,5 +1,5 @@
 import { formatRubles } from './money';
-import { campaignRates, fullRate, isSnapshot } from './placement';
+import { campaignRates, fullRate } from './placement';
 
 // Ставки по тематикам роликов: заказчик называет тематики сам, креатор при подаче выбирает свою
 export const contentRatesOf = (campaign) =>
@@ -9,11 +9,11 @@ export const hasContentRates = (campaign) => contentRatesOf(campaign).length > 0
 
 const rateOf = (rate) => rate?.ratePerThousandKopecks ?? 0;
 
-// Диапазон для витрины: от самой дешёвой тематики до самой дорогой с надбавками «ссылки и промокода»
+// Диапазон для витрины: от самой дешёвой тематики до самой дорогой со всеми надбавками
 export const campaignRateBounds = (campaign) => {
   const rates = contentRatesOf(campaign).map(rateOf);
   const base = campaign?.ratePerThousandKopecks ?? 0;
-  const top = isSnapshot(campaign) ? fullRate(campaignRates(campaign)) : base;
+  const top = fullRate(campaignRates(campaign));
   return { min: rates.length ? Math.min(...rates) : base, max: top };
 };
 

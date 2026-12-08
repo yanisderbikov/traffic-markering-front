@@ -11,12 +11,14 @@ const CampaignPreview = ({ editor, hideOnMobile = false }) => {
   const { form } = editor;
   const customerName = apiClient.getJwtMetadata()?.name || '';
   const rateKopecks = rubToKopecks(form.rateRub) || 0;
-  // «Ссылка и промокод»: на доске креаторы видят ставку со всеми надбавками
+  // На доске креаторы видят ставку со всеми надбавками
+  const hasUrl = Boolean(form.promoUrl.trim());
   const bonusKopecks =
-    form.paymentModel === 'SNAPSHOT'
-      ? (form.promoUrl.trim() ? rubToKopecks(form.linkBonusRub) || 0 : 0) +
+    (form.paymentModel === 'SNAPSHOT'
+      ? (hasUrl ? rubToKopecks(form.linkBonusRub) || 0 : 0) +
         (form.promoCode.trim() ? rubToKopecks(form.promoBonusRub) || 0 : 0)
-      : 0;
+      : 0) +
+    (hasUrl ? (rubToKopecks(form.descriptionBonusRub) || 0) + (rubToKopecks(form.commentBonusRub) || 0) : 0);
   const budgetKopecks = rubToKopecks(form.budgetRub) || 0;
   const minPayoutKopecks = rubToKopecks(form.minPayoutRub) || 0;
   const reachViews = rateKopecks > 0 ? Math.floor((budgetKopecks / rateKopecks) * 1000) : 0;

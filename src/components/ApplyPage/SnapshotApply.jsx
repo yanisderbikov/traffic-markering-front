@@ -6,11 +6,12 @@ import FieldError from '../shared/FieldError/FieldError';
 import PlacementRates, { variantKey } from '../shared/Placement/PlacementRates';
 import PlacementMaterials from '../shared/Placement/PlacementMaterials';
 import ProofPicker from '../shared/Placement/ProofPicker';
+import VideoLinkPicker from '../shared/Placement/VideoLinkPicker';
 import { errorMessage } from '../../shared/auth';
 import { formatDate, PLATFORM_LABELS } from '../../shared/dictionaries';
 import { formatDay } from '../../shared/dates';
 import { formatRubles, formatViews } from '../../shared/money';
-import { campaignRates, rateVariants, workRates } from '../../shared/placement';
+import { campaignRates, rateVariants, videoLinkOptions, workRates } from '../../shared/placement';
 import { hasContentRates } from '../../shared/contentRates';
 import ContentTopicPicker from '../shared/ContentTopicPicker/ContentTopicPicker';
 import SubmitConfirmDialog from '../shared/SubmitConfirmDialog/SubmitConfirmDialog';
@@ -25,6 +26,9 @@ const Row = ({ label, value, muted = false }) => (
     <span className={muted ? ui.kvKey : ui.kvValue}>{value}</span>
   </div>
 );
+
+const hasBonuses = (quote) =>
+  quote.withLink || quote.withPromo || quote.withDescriptionLink || quote.withCommentLink;
 
 const QuoteView = ({ quote }) => (
   <div className={placementStyles.quote}>
@@ -47,6 +51,12 @@ const QuoteView = ({ quote }) => (
     {quote.withPromo && (
       <Row label="Надбавка за промокод" value={`+ ${formatRubles(quote.promoKopecks ?? 0)}`} />
     )}
+    {quote.withDescriptionLink && (
+      <Row label="Надбавка за ссылку в описании" value={`+ ${formatRubles(quote.descriptionKopecks ?? 0)}`} />
+    )}
+    {quote.withCommentLink && (
+      <Row label="Надбавка за ссылку в комментарии" value={`+ ${formatRubles(quote.commentKopecks ?? 0)}`} />
+    )}
     {quote.limited && (
       <Row
         label="Ограничение"
@@ -63,7 +73,7 @@ const QuoteView = ({ quote }) => (
       <span>После подтверждения и комиссии</span>
       <span>{formatRubles(quote.netKopecks ?? 0)}</span>
     </div>
-    {(quote.withLink || quote.withPromo) && (
+    {hasBonuses(quote) && (
       <p className={placementStyles.note}>
         Без подтверждённых надбавок — {formatRubles(quote.baseOnlyKopecks ?? 0)} до комиссии. Надбавки
         засчитываются после срока размещения{quote.retainUntil ? `: держите до ${formatDay(quote.retainUntil)}` : ''}.
@@ -106,6 +116,18 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
   const variants = rateVariants(rates);
   const withLink = placement ? placement.link?.state !== 'NOT_SELECTED' : false;
   const withPromo = placement ? placement.promo?.state !== 'NOT_SELECTED' : false;
+  // Ссылка в описании и в комментарии — отдельно от варианта: отмечаются перед расчётом
+  const videoLinks = videoLinkOptions(rates);
+  const selectedVideoLink = (part) => Boolean(part?.state) && part.state !== 'NOT_SELECTED';
+  const [links, setLinks] = useState({
+    withDescriptionLink: selectedVideoLink(placement?.description),
+    withCommentLink: selectedVideoLink(placement?.comment),
+  });
+  const [commentLinkUrl, setCommentLinkUrl] = useState(placement?.comment?.proofUrl || '');
+  const offeredLink = (kind) => videoLinks.some((option) => option.kind === kind);
+  const withDescriptionLink = offeredLink('DESCRIPTION') && links.withDescriptionLink;
+  const withCommentLink = offeredLink('COMMENT') && links.withCommentLink;
+  const showMaterials = withLink || withPromo || videoLinks.length > 0;
   const [pendingVariant, setPendingVariant] = useState(variants[0]?.key);
   const selected = placement ? variantKey(withLink, withPromo) : pendingVariant;
 
@@ -178,6 +200,8 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
       const res = await apiClient.api.quoteWork(workInProgress.id, {
         videoUrl: url,
         contentTopic: contentTopic || null,
+        withDescriptionLink,
+        withCommentLink,
       });
       setQuote(res.data);
     } catch (err) {
@@ -198,6 +222,11 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
       setFormError('Приложите скриншот или запись экрана с закреплённым комментарием — или выберите вариант без промокода');
       return;
     }
+    const linkUrl = commentLinkUrl.trim();
+    if (quote.withCommentLink && linkUrl && !/^https?:\/\//i.test(linkUrl)) {
+      setFormError('Ссылка на комментарий должна начинаться с https://');
+      return;
+    }
     setFormError('');
     setConfirming(true);
   };
@@ -213,6 +242,9 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
         linkProofKey: linkProof?.key || null,
         promoProofKey: promoProof?.key || null,
         promoCommentUrl: commentUrl.trim() || null,
+        withDescriptionLink: Boolean(quote.withDescriptionLink),
+        withCommentLink: Boolean(quote.withCommentLink),
+        commentLinkUrl: quote.withCommentLink ? commentLinkUrl.trim() || null : null,
         comment: comment.trim() || null,
       });
       toast.success('Работа подана — просмотры зафиксированы');
@@ -265,12 +297,19 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
 
       {placement && (
         <>
-          {(withLink || withPromo) && (
+          {showMaterials && (
             <>
               <div className={ui.divider} />
               <section className={placementStyles.section}>
-                <h2 className={placementStyles.sectionTitle}>2. Разместите ссылку и промокод</h2>
-                <PlacementMaterials placement={placement} withLink={withLink} withPromo={withPromo} />
+                <h2 className={placementStyles.sectionTitle}>
+                  2. {withLink || withPromo ? 'Разместите ссылку и промокод' : 'Рекламная ссылка'}
+                </h2>
+                <PlacementMaterials
+                  placement={placement}
+                  withLink={withLink}
+                  withPromo={withPromo}
+                  videoLinks={videoLinks.map((option) => option.kind)}
+                />
               </section>
             </>
           )}
@@ -278,7 +317,7 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
           <div className={ui.divider} />
           <section className={placementStyles.section}>
             <h2 className={placementStyles.sectionTitle}>
-              {withLink || withPromo ? '3.' : '2.'} Ролик и расчёт
+              {showMaterials ? '3.' : '2.'} Ролик и расчёт
             </h2>
             <div className={styles.field}>
               <label htmlFor="snapshot-video-url" className={ui.label}>
@@ -324,6 +363,26 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
               disabled={disabled}
               error={topicError}
             />
+            {videoLinks.length > 0 && (
+              <div className={styles.field}>
+                <span className={ui.label}>Ссылка под роликом</span>
+                <VideoLinkPicker
+                  options={videoLinks}
+                  value={links}
+                  onChange={(next) => {
+                    setLinks({
+                      withDescriptionLink: Boolean(next.withDescriptionLink),
+                      withCommentLink: Boolean(next.withCommentLink),
+                    });
+                    setQuote(null);
+                  }}
+                  commentUrl={commentLinkUrl}
+                  onCommentUrlChange={setCommentLinkUrl}
+                  retentionDays={placement.retentionDays}
+                  disabled={disabled}
+                />
+              </div>
+            )}
             <div className={styles.actions}>
               <button
                 type="button"
@@ -344,6 +403,18 @@ const SnapshotApply = ({ campaign, workInProgress, onWorkChange, inactive, accou
                   Ссылка в профиле: {quote.linkCheckStateDescription?.toLowerCase() || 'не проверена'}
                   {quote.linkCheckDetail ? ` — ${quote.linkCheckDetail}` : ''}
                 </p>
+              )}
+              {quote.withDescriptionLink && (
+                <p className={quote.descriptionCheckState === 'FOUND' ? ui.hintOk : ui.hintWarn}>
+                  Ссылка в описании: {quote.descriptionCheckStateDescription?.toLowerCase() || 'не проверена'}
+                  {quote.descriptionCheckDetail ? ` — ${quote.descriptionCheckDetail}` : ''}
+                  {quote.descriptionCheckState !== 'FOUND'
+                    ? '. Проверьте описание или снимите отметку — иначе надбавку проверит менеджер.'
+                    : ''}
+                </p>
+              )}
+              {quote.withCommentLink && (
+                <p className={ui.hint}>Ссылку в комментарии проверит менеджер, когда будет смотреть ролик.</p>
               )}
               {(needLinkProof || quote.withPromo) && (
                 <>

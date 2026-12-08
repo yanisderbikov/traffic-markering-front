@@ -13,7 +13,7 @@ const copy = async (text, what) => {
   }
 };
 
-const Material = ({ label, value, copyLabel, mono = false }) => (
+export const Material = ({ label, value, copyLabel, mono = false }) => (
   <div className={styles.material}>
     <span className={styles.materialLabel}>{label}</span>
     <div className={styles.materialValue}>
@@ -25,18 +25,32 @@ const Material = ({ label, value, copyLabel, mono = false }) => (
   </div>
 );
 
+const LINK_PLACES = {
+  DESCRIPTION: 'в описание ролика',
+  COMMENT: 'в комментарий под роликом',
+};
+
 /**
  * Общие материалы кампании для креатора: ссылка, промокод и готовый текст комментария.
- * Показываем только то, что нужно для выбранного варианта.
+ * Показываем только то, что нужно для выбранного варианта; videoLinks — надбавки за ссылку
+ * в описании и в комментарии (DESCRIPTION, COMMENT), которые предлагает или выбрал креатор.
  */
-const PlacementMaterials = ({ placement, withLink, withPromo }) => {
+const PlacementMaterials = ({ placement, withLink, withPromo, videoLinks = [] }) => {
   if (!placement) return null;
   const retainUntil = placement.retainUntil ? formatDay(placement.retainUntil) : null;
   const days = placement.retentionDays;
+  const places = [withLink ? 'в ссылки профиля' : '', ...videoLinks.map((kind) => LINK_PLACES[kind] || '')].filter(
+    Boolean
+  );
+  const kept = [
+    withLink || videoLinks.length > 0 ? 'ссылку' : '',
+    withPromo ? 'закреп' : '',
+  ].filter(Boolean);
+  const what = kept.join(' и ');
   return (
     <div className={styles.materials}>
-      {withLink && placement.promoUrl && (
-        <Material label="Рекламная ссылка — в ссылки профиля" value={placement.promoUrl} copyLabel="Ссылка" />
+      {places.length > 0 && placement.promoUrl && (
+        <Material label={`Рекламная ссылка — ${places.join(', ')}`} value={placement.promoUrl} copyLabel="Ссылка" />
       )}
       {withPromo && placement.promoCode && (
         <>
@@ -52,14 +66,16 @@ const PlacementMaterials = ({ placement, withLink, withPromo }) => {
           />
         </>
       )}
-      {(withLink || withPromo) && (
+      {what && (
         <p className={styles.note}>
           {retainUntil
-            ? `Держите ${withLink && withPromo ? 'ссылку и закреп' : withLink ? 'ссылку' : 'закреп'} до ${retainUntil}.`
+            ? `Держите ${what} до ${retainUntil}.`
             : days
-              ? `После подачи держите ${withLink && withPromo ? 'ссылку и закреп' : withLink ? 'ссылку' : 'закреп'} ${days} дн.`
+              ? `После подачи держите ${what} ${days} дн.`
               : ''}{' '}
-          Ссылка и код общие для всех участников — заработок считаем по просмотрам вашего ролика.
+          {withPromo
+            ? 'Ссылка и код общие для всех участников — заработок считаем по просмотрам вашего ролика.'
+            : 'Ссылка общая для всех участников — заработок считаем по просмотрам вашего ролика.'}
         </p>
       )}
     </div>

@@ -17,11 +17,12 @@ import {
   viewRegionLabel,
 } from '../../shared/viewRegion';
 import { detectPlatform } from '../../shared/video';
-import { isSnapshot, rateRange, workRates } from '../../shared/placement';
+import { campaignRates, isSnapshot, rateRange, videoLinkOptions, workRates } from '../../shared/placement';
 import { campaignRateLabel, hasContentRates } from '../../shared/contentRates';
 import ContentTopicPicker from '../shared/ContentTopicPicker/ContentTopicPicker';
 import SubmitConfirmDialog from '../shared/SubmitConfirmDialog/SubmitConfirmDialog';
 import SnapshotApply from './SnapshotApply';
+import VideoLinkPicker from '../shared/Placement/VideoLinkPicker';
 import ui from '../../shared/ui.module.css';
 import styles from './ApplyPage.module.css';
 
@@ -72,6 +73,9 @@ const emptyForm = {
   videoUrl: '',
   comment: '',
   contentTopic: '',
+  withDescriptionLink: false,
+  withCommentLink: false,
+  commentLinkUrl: '',
 };
 
 const ApplyPage = () => {
@@ -158,6 +162,8 @@ const ApplyPage = () => {
     accounts.some((account) => account.platform === platform && account.status === 'ACTIVE');
   const worldRegion = isWorldRegion(campaign?.viewRegion);
   const regionHint = viewRegionHint(campaign?.viewRegion);
+  // Надбавки за ссылку в описании и в комментарии: креатор отмечает их при подаче
+  const videoLinks = campaign && !isSnapshot(campaign) ? videoLinkOptions(campaignRates(campaign)) : [];
 
   const setField = (e) => {
     const { name, value } = e.target;
@@ -187,6 +193,11 @@ const ApplyPage = () => {
       setTopicError('Выберите тематику ролика — от неё зависит ставка');
       return;
     }
+    const commentLinkUrl = form.commentLinkUrl.trim();
+    if (form.withCommentLink && commentLinkUrl && !/^https?:\/\//i.test(commentLinkUrl)) {
+      setFormError('Ссылка на комментарий должна начинаться с https://');
+      return;
+    }
 
     setFormError('');
     setConfirming(true);
@@ -199,10 +210,18 @@ const ApplyPage = () => {
     try {
       const comment = form.comment.trim() || null;
       const contentTopic = form.contentTopic || null;
+      const offered = (kind) => videoLinks.some((option) => option.kind === kind);
+      const withDescriptionLink = offered('DESCRIPTION') && form.withDescriptionLink;
+      const withCommentLink = offered('COMMENT') && form.withCommentLink;
+      const links = {
+        withDescriptionLink,
+        withCommentLink,
+        commentLinkUrl: withCommentLink ? form.commentLinkUrl.trim() || null : null,
+      };
       if (workInProgress) {
-        await apiClient.api.attachVideo(workInProgress.id, { videoUrl, comment, contentTopic });
+        await apiClient.api.attachVideo(workInProgress.id, { videoUrl, comment, contentTopic, ...links });
       } else {
-        await apiClient.api.apply({ campaignId: campaign.id, videoUrl, comment, contentTopic });
+        await apiClient.api.apply({ campaignId: campaign.id, videoUrl, comment, contentTopic, ...links });
       }
       toast.success('Ролик отправлен — ждём решения заказчика');
       navigate('/app/applications');
@@ -269,6 +288,7 @@ const ApplyPage = () => {
           <div className={styles.columns}>
             {isSnapshot(campaign) ? (
               <SnapshotApply
+                key={workInProgress?.id || 'new'}
                 campaign={campaign}
                 workInProgress={workInProgress}
                 onWorkChange={setWorkInProgress}
@@ -333,6 +353,29 @@ const ApplyPage = () => {
                 disabled={sending || inactive}
                 error={topicError}
               />
+
+              {videoLinks.length > 0 && (
+                <div className={styles.field}>
+                  <span className={ui.label}>Надбавки за ссылку под роликом</span>
+                  <VideoLinkPicker
+                    options={videoLinks}
+                    value={form}
+                    onChange={(next) => {
+                      setForm((prev) => ({
+                        ...prev,
+                        withDescriptionLink: Boolean(next.withDescriptionLink),
+                        withCommentLink: Boolean(next.withCommentLink),
+                      }));
+                      setFormError('');
+                    }}
+                    commentUrl={form.commentLinkUrl}
+                    onCommentUrlChange={(commentLinkUrl) => setForm((prev) => ({ ...prev, commentLinkUrl }))}
+                    promoUrl={campaign.promoUrl}
+                    retentionDays={campaign.placementRetentionDays}
+                    disabled={sending || inactive}
+                  />
+                </div>
+              )}
 
               <div className={styles.field}>
                 <label htmlFor="apply-comment" className={ui.label}>
