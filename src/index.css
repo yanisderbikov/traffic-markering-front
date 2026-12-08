@@ -105,6 +105,11 @@
   box-sizing: border-box;
 }
 
+/* Сброс выше снимает у модального окна браузерное margin: auto, и showModal() прижимает его в левый верхний угол */
+dialog {
+  margin: auto;
+}
+
 html {
   background: var(--color-page);
 }
