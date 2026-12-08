@@ -21,6 +21,7 @@ import {
   formatDate,
 } from '../../shared/dictionaries';
 import { formatCompactViews } from './campaignForm';
+import CampaignTransfer, { canTransferCampaigns } from './CampaignTransfer';
 import { campaignRates, isSnapshot, rateRange } from '../../shared/placement';
 import FitRubles from '../shared/FitRubles/FitRubles';
 import Skeleton from '../shared/Skeleton/Skeleton';
@@ -185,6 +186,7 @@ const CampaignOverview = ({ campaign, onReload }) => {
               {campaignStatusLabel(campaign)}
             </span>
             <span>создана {formatDate(campaign.createdAt)}</span>
+            {canTransferCampaigns() && campaign.customerName && <span>владелец {campaign.customerName}</span>}
             {campaign.publicId && campaign.status === 'ACTIVE' && (
               <Link to={`/campaigns/${campaign.publicId}`} className={ui.linkAccent}>
                 Как видят креаторы →
@@ -193,6 +195,7 @@ const CampaignOverview = ({ campaign, onReload }) => {
           </p>
         </div>
         <div className={ui.pageHeadActions}>
+          <CampaignTransfer campaign={campaign} onTransferred={onReload} disabled={deleting} />
           <button type="button" className={ui.btnDanger} onClick={handleDelete} disabled={deleting}>
             {deleting ? 'Удаление…' : 'Удалить'}
           </button>

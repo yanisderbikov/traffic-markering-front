@@ -35,6 +35,7 @@ import {
   missingFields,
 } from './campaignForm';
 import useTopicSearch from './useTopicSearch';
+import { canTransferCampaigns } from './CampaignTransfer';
 import ui from '../../shared/ui.module.css';
 import styles from './CampaignEditor.module.css';
 
@@ -739,41 +740,48 @@ export const BudgetFields = ({ editor, onOpenWallet }) => {
           medianKopecks={benchmarks?.medianBudgetKopecks}
           loading={benchmarksLoading}
         />
-        <span className={ui.hint}>
-          Резервируется из кошелька при сохранении.
-          {walletLoading && (
-            <>
-              {' '}
-              <Skeleton width="10rem" />
-            </>
-          )}
-          {availableKopecks != null && (
-            <>
-              {' '}
-              Доступно {formatRubles(availableKopecks)}
-              {launched && savedBudgetKopecks > 0
-                ? ` (из них ${formatRubles(savedBudgetKopecks)} уже в этой кампании)`
-                : ''}
-              .
-            </>
-          )}{' '}
-          {availableKopecks > 0 && (
-            <>
-              <button
-                type="button"
-                className={ui.linkAccent}
-                onClick={fillAvailableBudget}
-                disabled={rubToKopecks(form.budgetRub) === availableKopecks}
-              >
-                Использовать всё
-              </button>
-              {' · '}
-            </>
-          )}
-          <Link to="/app/wallet" className={ui.linkAccent} onClick={handleWalletClick}>
-            Финансы
-          </Link>
-        </span>
+        {canTransferCampaigns() ? (
+          <span className={ui.hint}>
+            Резервируется из кошелька владельца кампании при сохранении. Кампанию, которую передадите
+            заказчику, оставьте без бюджета — он выставит его сам из своего кошелька.
+          </span>
+        ) : (
+          <span className={ui.hint}>
+            Резервируется из кошелька при сохранении.
+            {walletLoading && (
+              <>
+                {' '}
+                <Skeleton width="10rem" />
+              </>
+            )}
+            {availableKopecks != null && (
+              <>
+                {' '}
+                Доступно {formatRubles(availableKopecks)}
+                {launched && savedBudgetKopecks > 0
+                  ? ` (из них ${formatRubles(savedBudgetKopecks)} уже в этой кампании)`
+                  : ''}
+                .
+              </>
+            )}{' '}
+            {availableKopecks > 0 && (
+              <>
+                <button
+                  type="button"
+                  className={ui.linkAccent}
+                  onClick={fillAvailableBudget}
+                  disabled={rubToKopecks(form.budgetRub) === availableKopecks}
+                >
+                  Использовать всё
+                </button>
+                {' · '}
+              </>
+            )}
+            <Link to="/app/wallet" className={ui.linkAccent} onClick={handleWalletClick}>
+              Финансы
+            </Link>
+          </span>
+        )}
       </div>
       <div className={styles.field}>
         <FieldLabel field="minPayoutRub" htmlFor="campaign-min-payout">
