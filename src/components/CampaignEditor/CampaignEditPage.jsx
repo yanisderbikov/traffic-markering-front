@@ -13,8 +13,13 @@ import useCampaignForm from './useCampaignForm';
 import ui from '../../shared/ui.module.css';
 import styles from './CampaignEditor.module.css';
 
+// «Активно» и «Ждёт бюджета» — один выбор «запустить»: какой из них получится, решает бюджет на сервере
+const launchOption = (current) => (current === 'AWAITING_BUDGET' ? 'AWAITING_BUDGET' : 'ACTIVE');
+
 const statusOptions = (current) =>
-  current === 'DRAFT' ? ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'] : ['ACTIVE', 'PAUSED', 'COMPLETED'];
+  current === 'DRAFT'
+    ? ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED']
+    : [launchOption(current), 'PAUSED', 'COMPLETED'];
 
 const CampaignEditForm = ({ campaign: initialCampaign }) => {
   const editor = useCampaignForm(initialCampaign);
@@ -28,7 +33,11 @@ const CampaignEditForm = ({ campaign: initialCampaign }) => {
     e.preventDefault();
     const saved = await editor.save({ requireFilled: status !== 'DRAFT', status });
     if (!saved) return;
-    toast.success('Кампания сохранена');
+    toast.success(
+      saved.status === 'AWAITING_BUDGET'
+        ? 'Кампания сохранена и ждёт бюджета — запустится, как только он появится'
+        : 'Кампания сохранена'
+    );
     navigate(back);
   };
 

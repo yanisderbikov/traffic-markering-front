@@ -44,6 +44,7 @@ const APPLICATION_CHIP = {
 
 export const CAMPAIGN_CHIP = {
   ACTIVE: ui.chipSuccess,
+  AWAITING_BUDGET: ui.chipWarning,
   PAUSED: ui.chipWarning,
   DRAFT: ui.chipOutline,
   COMPLETED: ui.chipOutline,
@@ -204,6 +205,16 @@ const CampaignOverview = ({ campaign, onReload }) => {
           </Link>
         </div>
       </header>
+
+      {campaign.status === 'AWAITING_BUDGET' && (
+        <p className={styles.awaitingBanner}>
+          Кампания заполнена, но бюджет нулевой — креаторы её пока не видят. Пополните кошелёк и укажите
+          бюджет: кампания запустится сама.{' '}
+          <Link to={`/app/campaigns/${campaign.id}/edit`} className={ui.linkAccent}>
+            Указать бюджет →
+          </Link>
+        </p>
+      )}
 
       <div className={ui.grid4}>
         <div className={ui.stat}>

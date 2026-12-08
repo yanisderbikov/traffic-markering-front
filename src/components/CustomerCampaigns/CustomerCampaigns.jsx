@@ -14,6 +14,7 @@ import { campaignRateLabel, hasContentRates } from '../../shared/contentRates';
 
 const STATUS_CHIP = {
   ACTIVE: ui.chipSuccess,
+  AWAITING_BUDGET: ui.chipWarning,
   PAUSED: ui.chipWarning,
   DRAFT: ui.chipOutline,
   COMPLETED: ui.chipOutline,
@@ -22,6 +23,7 @@ const STATUS_CHIP = {
 const FILTERS = [
   { id: 'ALL', label: 'Все' },
   { id: 'ACTIVE', label: 'Активные' },
+  { id: 'AWAITING_BUDGET', label: 'Ждут бюджета' },
   { id: 'PAUSED', label: 'На паузе' },
   { id: 'DRAFT', label: 'Черновики' },
   { id: 'COMPLETED', label: 'Завершённые' },

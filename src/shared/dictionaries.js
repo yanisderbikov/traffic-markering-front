@@ -17,6 +17,7 @@ export const VIEW_REGION_LABELS = {
 
 export const CAMPAIGN_STATUS_LABELS = {
   DRAFT: 'черновик',
+  AWAITING_BUDGET: 'ждёт бюджета',
   ACTIVE: 'активно',
   PAUSED: 'на паузе',
   COMPLETED: 'завершено',

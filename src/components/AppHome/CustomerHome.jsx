@@ -6,6 +6,7 @@ import {
   asList,
   awaitingWalletOperations,
   campaignStats,
+  campaignsAwaitingBudget,
   exhaustedCampaigns,
   plural,
 } from './homeStats';
@@ -25,6 +26,7 @@ const LOADERS = {
 
 const STATUS_CHIP = {
   ACTIVE: ui.chipSuccess,
+  AWAITING_BUDGET: ui.chipWarning,
   PAUSED: ui.chipWarning,
   DRAFT: ui.chipOutline,
   COMPLETED: ui.chipOutline,
@@ -80,14 +82,25 @@ const CustomerHome = () => {
   const awaitingOps = awaitingWalletOperations(walletOperations.data);
   if (awaitingOps > 0) {
     attention.push({
+      key: 'wallet',
       to: '/app/wallet',
       count: awaitingOps,
       text: `${plural(awaitingOps, ['операция ждёт', 'операции ждут', 'операций ждут'])} вашего действия`,
     });
   }
+  const awaitingBudget = campaignsAwaitingBudget(rows);
+  if (awaitingBudget > 0) {
+    attention.push({
+      key: 'awaiting-budget',
+      to: '/app/campaigns',
+      count: awaitingBudget,
+      text: `${plural(awaitingBudget, ['кампания ждёт', 'кампании ждут', 'кампаний ждут'])} бюджета — выделите его, и они запустятся`,
+    });
+  }
   const exhausted = exhaustedCampaigns(rows);
   if (exhausted > 0) {
     attention.push({
+      key: 'exhausted',
       to: '/app/campaigns',
       count: exhausted,
       text: `${plural(exhausted, ['кампания исчерпала', 'кампании исчерпали', 'кампаний исчерпали'])} бюджет`,
@@ -110,7 +123,7 @@ const CustomerHome = () => {
       </header>
 
       {attention.map((row) => (
-        <Link key={row.to} to={row.to} className={styles.attention}>
+        <Link key={row.key} to={row.to} className={styles.attention}>
           <span className={styles.attentionCount}>{row.count}</span>
           <span>{row.text}</span>
           <span className={styles.attentionArrow}>→</span>

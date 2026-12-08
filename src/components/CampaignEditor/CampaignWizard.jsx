@@ -205,7 +205,11 @@ const CampaignWizard = ({ campaign: initialCampaign, onLaunched, onTransferred }
   const launch = async () => {
     const saved = await editor.save({ requireFilled: true, status: 'ACTIVE' });
     if (!saved) return;
-    toast.success('Кампания запущена');
+    toast.success(
+      saved.status === 'AWAITING_BUDGET'
+        ? 'Кампания готова и ждёт бюджета: креаторы увидят её, как только он появится'
+        : 'Кампания запущена'
+    );
     setSearchParams({}, { replace: true });
     onLaunched(saved);
   };
