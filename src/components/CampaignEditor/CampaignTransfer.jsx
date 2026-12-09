@@ -22,8 +22,8 @@ const matches = (user, query) =>
   [user.email, user.name].filter(Boolean).some((value) => value.toLowerCase().includes(query));
 
 /**
- * Супер-админ передаёт кампанию заказчику: тот становится владельцем, а уже оплаченный бюджет
- * остаётся в кампании — получателю платить не нужно. Пока по кампании нет откликов.
+ * Супер-админ передаёт кампанию заказчику: тот становится владельцем. Только без бюджета и пока
+ * нет откликов — кошельки при передаче не двигаются, бюджет получатель выставит из своего кошелька.
  * beforeOpen — сохранить несохранённое перед передачей; вернул false — диалог не открываем.
  */
 const CampaignTransfer = ({ campaign, beforeOpen, onTransferred, disabled = false }) => {
@@ -121,7 +121,8 @@ const CampaignTransfer = ({ campaign, beforeOpen, onTransferred, disabled = fals
     }
   };
 
-  const budgetKopecks = campaign.budgetKopecks ?? 0;
+  const budgetKopecks = Number(campaign.budgetKopecks) || 0;
+  const hasBudget = budgetKopecks > 0;
 
   return (
     <>
@@ -216,23 +217,26 @@ const CampaignTransfer = ({ campaign, beforeOpen, onTransferred, disabled = fals
 
           <p className={`${ui.hint} ${styles.note}`}>
             Кампания переедет в «Мои кампании» получателя, ему придёт уведомление. Править её вы
-            сможете и после передачи.{' '}
-            {budgetKopecks > 0
-              ? `Бюджет ${formatRubles(budgetKopecks)} уже оплачен из кошелька владельца и уйдёт вместе с кампанией — получателю платить не придётся.`
-              : 'Бюджет он выставит сам из своего кошелька — до тех пор кампания на паузе.'}{' '}
-            Нет в списке — добавьте его в{' '}
+            сможете и после передачи. Бюджет он выставит сам из своего кошелька — до тех пор кампания
+            на паузе. Нет в списке — добавьте его в{' '}
             <Link to="/app/admin/users" className={ui.linkAccent}>
               «Пользователях»
             </Link>{' '}
             с ролью «Заказчик».
           </p>
+          {hasBudget && (
+            <p className={`${ui.errorText} ${styles.note}`}>
+              Сначала обнулите бюджет: передать можно только кампанию без бюджета. {formatRubles(budgetKopecks)}{' '}
+              вернутся в кошелёк нынешнего владельца.
+            </p>
+          )}
           {error && <p className={`${ui.errorText} ${styles.note}`}>{error}</p>}
 
           <div className={styles.actions}>
             <button type="button" className={ui.btnGhost} onClick={close} disabled={busy}>
               Отмена
             </button>
-            <button type="submit" className={ui.btnPrimary} disabled={busy || !selected}>
+            <button type="submit" className={ui.btnPrimary} disabled={busy || !selected || hasBudget}>
               {busy ? 'Передаём…' : 'Передать'}
             </button>
           </div>
