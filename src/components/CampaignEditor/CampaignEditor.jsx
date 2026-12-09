@@ -15,12 +15,15 @@ const CampaignEditor = () => {
     <CampaignLoader key={campaignId} campaignId={campaignId}>
       {({ campaign, setCampaign, reload }) =>
         isUnfinishedDraft(campaign) ? (
+          // Смена владельца пересобирает мастер: превью и подсказки бюджета — уже про нового владельца
           <CampaignWizard
+            key={campaign.customerId}
             campaign={campaign}
             onLaunched={(saved) => {
               setCampaign(saved);
               window.scrollTo({ top: 0 });
             }}
+            onTransferred={setCampaign}
           />
         ) : (
           <CampaignOverview campaign={campaign} onReload={reload} />

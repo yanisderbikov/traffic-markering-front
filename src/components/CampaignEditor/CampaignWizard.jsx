@@ -10,6 +10,8 @@ import { viewRegionLabel } from '../../shared/viewRegion';
 import { pluralize } from '../../shared/requirements';
 import { PLATFORM_LABELS } from '../../shared/dictionaries';
 import CampaignPreview from './CampaignPreview';
+import CampaignTransfer, { canTransferCampaigns } from './CampaignTransfer';
+import { waitsForBudget } from '../AppHome/homeStats';
 import { RequiredNote, STEP_FIELDS } from './CampaignSections';
 import {
   CAMPAIGN_STEPS,
@@ -143,7 +145,7 @@ const initialStep = (campaign, requestedId) => {
   return requested >= 0 && requested <= limit ? requested : limit;
 };
 
-const CampaignWizard = ({ campaign: initialCampaign, onLaunched }) => {
+const CampaignWizard = ({ campaign: initialCampaign, onLaunched, onTransferred }) => {
   const editor = useCampaignForm(initialCampaign);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -204,7 +206,11 @@ const CampaignWizard = ({ campaign: initialCampaign, onLaunched }) => {
   const launch = async () => {
     const saved = await editor.save({ requireFilled: true, status: 'ACTIVE' });
     if (!saved) return;
-    toast.success('Кампания запущена');
+    toast.success(
+      waitsForBudget(saved)
+        ? 'Кампания готова и стоит на паузе без бюджета — запустится сама, как только бюджет появится'
+        : 'Кампания запущена'
+    );
     setSearchParams({}, { replace: true });
     onLaunched(saved);
   };
@@ -256,9 +262,18 @@ const CampaignWizard = ({ campaign: initialCampaign, onLaunched }) => {
               Шаг {step + 1} из {CAMPAIGN_STEPS.length} · {current.title}
             </span>
             <span className={editor.dirty ? styles.saveStateDirty : styles.saveState}>{saveState}</span>
+            {canTransferCampaigns() && editor.campaign.customerName && (
+              <span>владелец {editor.campaign.customerName}</span>
+            )}
           </p>
         </div>
         <div className={ui.pageHeadActions}>
+          <CampaignTransfer
+            campaign={editor.campaign}
+            beforeOpen={async () => Boolean(await editor.save({ fields: current.fields }))}
+            onTransferred={onTransferred}
+            disabled={busy}
+          />
           <button
             type="button"
             className={`${ui.btnGhost} ${ui.btnSmall}`}

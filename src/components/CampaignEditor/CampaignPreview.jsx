@@ -8,8 +8,10 @@ import ui from '../../shared/ui.module.css';
 import styles from './CampaignEditor.module.css';
 
 const CampaignPreview = ({ editor, hideOnMobile = false }) => {
-  const { form } = editor;
-  const customerName = apiClient.getJwtMetadata()?.name || '';
+  const { form, campaign } = editor;
+  // Как на доске: компания владельца, иначе его имя — админ правит чужие кампании, и его имя тут ни при чём
+  const customerName =
+    campaign?.customerCompany || campaign?.customerName || apiClient.getJwtMetadata()?.name || '';
   const rateKopecks = rubToKopecks(form.rateRub) || 0;
   // «Ссылка и промокод»: на доске креаторы видят ставку со всеми надбавками
   const bonusKopecks =
