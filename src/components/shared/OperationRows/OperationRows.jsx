@@ -26,6 +26,7 @@ const POINT_CLASS = {
   CREATOR_WALLET: styles.pointCreator,
   TRON: styles.pointTron,
   PARTNER_PROGRAM: styles.pointPartner,
+  ADMIN: styles.pointPartner,
 };
 
 export const StatusBadge = ({ type, status, description }) => (

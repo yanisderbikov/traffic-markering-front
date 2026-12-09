@@ -42,6 +42,7 @@ const TITLES = {
   TOP_UP: 'Заявка на пополнение',
   WITHDRAWAL: 'Вывод',
   REFERRAL_REWARD: 'Партнёрское вознаграждение',
+  ADMIN_CREDIT: 'Начисление администратором',
 };
 
 const REJECT_PROMPT = {

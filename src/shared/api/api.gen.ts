@@ -837,7 +837,7 @@ export interface TopUpCreateRequestDTO {
 
 /** Одна сторона движения денег: откуда они ушли или куда пришли */
 export interface FlowPointDTO {
-  /** EXTERNAL, CUSTOMER_WALLET, CAMPAIGN, CREATOR_WALLET, TRON или PARTNER_PROGRAM */
+  /** EXTERNAL, CUSTOMER_WALLET, CAMPAIGN, CREATOR_WALLET, TRON, PARTNER_PROGRAM или ADMIN */
   kind?: string;
   /**
    * Подпись для человека
@@ -918,7 +918,7 @@ export interface WalletTransactionDTO {
    * @example "K7Q2M9XA"
    */
   publicId?: string;
-  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD */
+  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD, ADMIN_CREDIT */
   type?: string;
   /**
    * Человекочитаемый тип
@@ -2005,7 +2005,7 @@ export interface OperationRowDTO {
    * @example "K7Q2M9XA"
    */
   publicId?: string;
-  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD */
+  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD, ADMIN_CREDIT */
   type?: string;
   /**
    * Что за операция
@@ -4402,7 +4402,8 @@ export class Api<
           | "RELEASE"
           | "EARNING"
           | "PAYOUT"
-          | "REFERRAL_REWARD";
+          | "REFERRAL_REWARD"
+          | "ADMIN_CREDIT";
         status?:
           | "DONE"
           | "PENDING"
