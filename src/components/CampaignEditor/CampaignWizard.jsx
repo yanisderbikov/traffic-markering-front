@@ -11,6 +11,7 @@ import { pluralize } from '../../shared/requirements';
 import { PLATFORM_LABELS } from '../../shared/dictionaries';
 import CampaignPreview from './CampaignPreview';
 import CampaignTransfer, { canTransferCampaigns } from './CampaignTransfer';
+import { waitsForBudget } from '../AppHome/homeStats';
 import { RequiredNote, STEP_FIELDS } from './CampaignSections';
 import {
   CAMPAIGN_STEPS,
@@ -206,8 +207,8 @@ const CampaignWizard = ({ campaign: initialCampaign, onLaunched, onTransferred }
     const saved = await editor.save({ requireFilled: true, status: 'ACTIVE' });
     if (!saved) return;
     toast.success(
-      saved.status === 'AWAITING_BUDGET'
-        ? 'Кампания готова и ждёт бюджета: креаторы увидят её, как только он появится'
+      waitsForBudget(saved)
+        ? 'Кампания готова и стоит на паузе без бюджета — запустится сама, как только бюджет появится'
         : 'Кампания запущена'
     );
     setSearchParams({}, { replace: true });

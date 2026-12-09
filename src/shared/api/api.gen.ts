@@ -342,7 +342,7 @@ export interface CampaignCreateUpdateRequestDTO {
    * Статус; null — не менять (при создании DRAFT)
    * @example "ACTIVE"
    */
-  status?: "DRAFT" | "AWAITING_BUDGET" | "ACTIVE" | "PAUSED" | "COMPLETED";
+  status?: "DRAFT" | "ACTIVE" | "PAUSED" | "COMPLETED";
 }
 
 /** Материал для креатора: загруженный файл или ссылка */
@@ -1874,7 +1874,7 @@ export interface CampaignStatusUpdateRequestDTO {
    * Новый статус: DRAFT, ACTIVE, PAUSED или COMPLETED
    * @example "ACTIVE"
    */
-  status: "DRAFT" | "AWAITING_BUDGET" | "ACTIVE" | "PAUSED" | "COMPLETED";
+  status: "DRAFT" | "ACTIVE" | "PAUSED" | "COMPLETED";
 }
 
 /** Решение по отклику: заказчика или менеджера на модерации */

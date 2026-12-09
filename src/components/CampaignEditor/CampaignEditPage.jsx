@@ -10,16 +10,12 @@ import { CAMPAIGN_CHIP, campaignStatusLabel } from './CampaignOverview';
 import { STEP_FIELDS } from './CampaignSections';
 import { FORM_STEPS } from './campaignForm';
 import useCampaignForm from './useCampaignForm';
+import { waitsForBudget } from '../AppHome/homeStats';
 import ui from '../../shared/ui.module.css';
 import styles from './CampaignEditor.module.css';
 
-// «Активно» и «Ждёт бюджета» — один выбор «запустить»: какой из них получится, решает бюджет на сервере
-const launchOption = (current) => (current === 'AWAITING_BUDGET' ? 'AWAITING_BUDGET' : 'ACTIVE');
-
 const statusOptions = (current) =>
-  current === 'DRAFT'
-    ? ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED']
-    : [launchOption(current), 'PAUSED', 'COMPLETED'];
+  current === 'DRAFT' ? ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'] : ['ACTIVE', 'PAUSED', 'COMPLETED'];
 
 const CampaignEditForm = ({ campaign: initialCampaign }) => {
   const editor = useCampaignForm(initialCampaign);
@@ -34,9 +30,11 @@ const CampaignEditForm = ({ campaign: initialCampaign }) => {
     const saved = await editor.save({ requireFilled: status !== 'DRAFT', status });
     if (!saved) return;
     toast.success(
-      saved.status === 'AWAITING_BUDGET'
-        ? 'Кампания сохранена и ждёт бюджета — запустится, как только он появится'
-        : 'Кампания сохранена'
+      waitsForBudget(saved)
+        ? 'Кампания сохранена и стоит на паузе без бюджета — запустится, как только он появится'
+        : saved.status === 'ACTIVE' && waitsForBudget(campaign)
+          ? 'Бюджет выделен — кампания запущена'
+          : 'Кампания сохранена'
     );
     navigate(back);
   };

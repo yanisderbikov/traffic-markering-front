@@ -22,6 +22,7 @@ import {
 } from '../../shared/dictionaries';
 import { formatCompactViews } from './campaignForm';
 import CampaignTransfer, { canTransferCampaigns } from './CampaignTransfer';
+import { waitsForBudget } from '../AppHome/homeStats';
 import { campaignRates, isSnapshot, rateRange } from '../../shared/placement';
 import FitRubles from '../shared/FitRubles/FitRubles';
 import Skeleton from '../shared/Skeleton/Skeleton';
@@ -44,7 +45,6 @@ const APPLICATION_CHIP = {
 
 export const CAMPAIGN_CHIP = {
   ACTIVE: ui.chipSuccess,
-  AWAITING_BUDGET: ui.chipWarning,
   PAUSED: ui.chipWarning,
   DRAFT: ui.chipOutline,
   COMPLETED: ui.chipOutline,
@@ -206,10 +206,10 @@ const CampaignOverview = ({ campaign, onReload }) => {
         </div>
       </header>
 
-      {campaign.status === 'AWAITING_BUDGET' && (
-        <p className={styles.awaitingBanner}>
-          Кампания заполнена, но бюджет нулевой — креаторы её пока не видят. Пополните кошелёк и укажите
-          бюджет: кампания запустится сама.{' '}
+      {waitsForBudget(campaign) && (
+        <p className={styles.waitingBudgetBanner}>
+          Кампания на паузе, пока у неё нулевой бюджет, — креаторы её пока не видят. Пополните кошелёк и
+          укажите бюджет: кампания запустится сама.{' '}
           <Link to={`/app/campaigns/${campaign.id}/edit`} className={ui.linkAccent}>
             Указать бюджет →
           </Link>

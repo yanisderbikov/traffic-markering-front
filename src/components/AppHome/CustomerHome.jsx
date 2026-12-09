@@ -6,7 +6,7 @@ import {
   asList,
   awaitingWalletOperations,
   campaignStats,
-  campaignsAwaitingBudget,
+  campaignsWaitingForBudget,
   exhaustedCampaigns,
   plural,
 } from './homeStats';
@@ -26,7 +26,6 @@ const LOADERS = {
 
 const STATUS_CHIP = {
   ACTIVE: ui.chipSuccess,
-  AWAITING_BUDGET: ui.chipWarning,
   PAUSED: ui.chipWarning,
   DRAFT: ui.chipOutline,
   COMPLETED: ui.chipOutline,
@@ -88,13 +87,13 @@ const CustomerHome = () => {
       text: `${plural(awaitingOps, ['операция ждёт', 'операции ждут', 'операций ждут'])} вашего действия`,
     });
   }
-  const awaitingBudget = campaignsAwaitingBudget(rows);
-  if (awaitingBudget > 0) {
+  const waitingBudget = campaignsWaitingForBudget(rows);
+  if (waitingBudget > 0) {
     attention.push({
-      key: 'awaiting-budget',
+      key: 'waiting-budget',
       to: '/app/campaigns',
-      count: awaitingBudget,
-      text: `${plural(awaitingBudget, ['кампания ждёт', 'кампании ждут', 'кампаний ждут'])} бюджета — выделите его, и они запустятся`,
+      count: waitingBudget,
+      text: `${plural(waitingBudget, ['кампания ждёт', 'кампании ждут', 'кампаний ждут'])} бюджета — выделите его, и они запустятся`,
     });
   }
   const exhausted = exhaustedCampaigns(rows);
