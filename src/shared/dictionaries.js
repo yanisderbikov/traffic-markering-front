@@ -66,6 +66,7 @@ export const WALLET_TRANSACTION_LABELS = {
   EARNING: 'начисление за просмотры',
   PAYOUT: 'выплата USDT',
   REFERRAL_REWARD: 'партнёрское вознаграждение',
+  ADMIN_CREDIT: 'начисление администратором',
 };
 
 export const OPERATION_STATUS_LABELS = {
