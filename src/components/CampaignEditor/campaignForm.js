@@ -361,8 +361,9 @@ export const minPaidViewsFor = (minPaidRub, rateRub) => {
   return Math.ceil((minPaid * 1000) / rate);
 };
 
+// Порог оплаты показываем с точностью до цента: ставки в долларах — доли доллара за 1 000 просмотров
 const minPaidRubInput = (views, rateKopecks) =>
-  views && rateKopecks ? kopecksToInput(Math.round((views * rateKopecks) / 1000 / 100) * 100) : '';
+  views && rateKopecks ? kopecksToInput(Math.round((views * rateKopecks) / 1000)) : '';
 
 const intToInput = (value) => (value == null ? '' : formatIntInput(String(value)));
 
@@ -490,14 +491,15 @@ export const normalizeLink = (value) => {
   }
 };
 
+// Округляем до цента: ставка за 1 000 просмотров в долларах обычно меньше доллара
 export const suggestedRateInput = (medianKopecks) =>
-  kopecksToInput(Math.round((medianKopecks * SUGGESTED_RATE_MARKUP) / 100) * 100);
+  kopecksToInput(Math.round(medianKopecks * SUGGESTED_RATE_MARKUP));
 
 // Бэк считает рекомендованную сам; у тематики, собранной из объявления, её нет — считаем от средней
 export const recommendedRateKopecks = (topic) => {
   if (topic?.recommendedRatePerThousandKopecks > 0) return topic.recommendedRatePerThousandKopecks;
   const average = topic?.averageRatePerThousandKopecks;
-  return average > 0 ? Math.round((average * SUGGESTED_RATE_MARKUP) / 100) * 100 : null;
+  return average > 0 ? Math.round(average * SUGGESTED_RATE_MARKUP) : null;
 };
 
 export const recommendedRateInput = (topic) => {

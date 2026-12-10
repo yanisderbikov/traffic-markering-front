@@ -17,11 +17,11 @@ const NAV = [
 ];
 
 const DEMO = {
-  rateKopecks: 5000,
-  budgetKopecks: 20000000,
-  spentKopecks: 7400000,
+  rateKopecks: 60,
+  budgetKopecks: 250000,
+  spentKopecks: 92500,
   views: 48200,
-  requirements: ['оплата от 1 000 просмотров', 'вывод от 3 000 ₽', 'ролик от 15 сек', 'до 5 роликов'],
+  requirements: ['оплата от 1 000 просмотров', 'вывод от 30 $', 'ролик от 15 сек', 'до 5 роликов'],
 };
 
 const DEMO_EARNED = Math.round((DEMO.views * DEMO.rateKopecks) / 1000);
@@ -83,7 +83,7 @@ const STEPS = [
 const RULES = [
   {
     label: 'Ставка',
-    example: '50 ₽ за 1 000 просмотров',
+    example: '0,60 $ за 1 000 просмотров',
     text: 'Столько рекламодатель платит за каждую тысячу подтверждённых просмотров твоего ролика.',
   },
   {
@@ -93,7 +93,7 @@ const RULES = [
   },
   {
     label: 'Порог вывода',
-    example: 'вывод от 3 000 ₽',
+    example: 'вывод от 30 $',
     text: 'Пока заработанное по офферу меньше порога, сумма ждёт зачисления. Дошла — уходит в кошелёк.',
   },
   {

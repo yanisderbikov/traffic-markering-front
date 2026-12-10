@@ -255,7 +255,7 @@ const CreatorHome = () => {
               <li key={row.publicId}>
                 <Link to={`/app/earnings/${row.publicId}`} className={styles.accrual}>
                   <span className={styles.accrualIcon} aria-hidden="true">
-                    ₽
+                    $
                   </span>
                   <span className={styles.accrualBody}>
                     <span className={styles.accrualTitle}>

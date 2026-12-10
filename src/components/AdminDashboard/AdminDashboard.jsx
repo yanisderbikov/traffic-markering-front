@@ -140,7 +140,7 @@ const useFetch = (url, params) => {
   return state;
 };
 
-// Прирост за период: «+3 за 30 дней» или «+1 500 ₽ за 30 дней».
+// Прирост за период: «+3 за 30 дней» или «+1 500 $ за 30 дней».
 const Delta = ({ value, days, money: isMoney = false }) => {
   const amount = Number(value) || 0;
   const shown = isMoney ? formatRubles(Math.abs(amount)) : formatViews(Math.abs(amount));

@@ -315,6 +315,8 @@ const useCampaignForm = (initialCampaign) => {
   };
 
   const budgetError = (budgetKopecks) => {
+    // Ноль — не ошибка: кампания встанет на паузу и запустится сама, когда бюджет выделят
+    if (budgetKopecks === 0 && spentKopecks === 0) return '';
     const minBudgetKopecks = benchmarks?.minBudgetKopecks ?? 0;
     if (budgetKopecks < minBudgetKopecks) {
       return `Минимальный бюджет — ${formatRubles(minBudgetKopecks)}`;

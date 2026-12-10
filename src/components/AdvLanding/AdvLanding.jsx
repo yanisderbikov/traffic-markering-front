@@ -37,7 +37,7 @@ const DEMO_CLIPS = [
     views: '310 тыс. просмотров',
     chip: ui.chipDanger,
     verdict: 'накрутка',
-    note: 'списано 0 ₽',
+    note: 'списано 0 $',
   },
 ];
 
@@ -56,7 +56,7 @@ const PAINS = [
   },
   {
     icon: 'chart',
-    pain: 'Отдали двести тысяч за один пост и получили один пик',
+    pain: 'Отдали пару тысяч долларов за один пост и получили один пик',
     answer:
       'Одна кампания собирает десятки роликов от разных авторов. Работает объём, а не одно громкое имя.',
   },
@@ -104,8 +104,8 @@ const STEPS = [
 ];
 
 const RULES = [
-  { label: 'Ставка за 1000 просмотров', value: '40 ₽' },
-  { label: 'Бюджет кампании', value: '150 000 ₽' },
+  { label: 'Ставка за 1000 просмотров', value: '0,50 $' },
+  { label: 'Бюджет кампании', value: '2 000 $' },
   { label: 'Площадки', value: 'Shorts, TikTok, Reels' },
   { label: 'Регион просмотров', value: 'РФ, СНГ или весь мир' },
   { label: 'Оплата ролика', value: 'от 1 000 просмотров' },
@@ -243,14 +243,14 @@ const DemoCampaign = () => (
     <div className={styles.demoStats}>
       <div className={styles.demoStat}>
         <span className={styles.demoStatLabel}>Ставка</span>
-        <span className={styles.demoStatValue}>40 ₽ / 1000</span>
+        <span className={styles.demoStatValue}>0,50 $ / 1000</span>
       </div>
       <div className={styles.demoStat}>
         <span className={styles.demoStatLabel}>Регион</span>
         <span className={styles.demoStatValue}>СНГ</span>
       </div>
     </div>
-    <BudgetBar budgetKopecks={15000000} spentKopecks={6120000} />
+    <BudgetBar budgetKopecks={200000} spentKopecks={81600} />
     <ul className={styles.demoClips}>
       {DEMO_CLIPS.map((clip) => (
         <li key={clip.handle} className={styles.demoClip}>
@@ -342,7 +342,7 @@ const AdvLanding = () => {
             <h2 className={styles.sectionTitle}>Правила кампании задаёте вы</h2>
             <p className={styles.sectionLead}>
               Креатор видит все условия до того, как снимет ролик. Ролик не по правилам вы
-              отклоняете, и он не стоит вам ни рубля.
+              отклоняете, и он не стоит вам ни цента.
             </p>
             <CtaLink to={registerTo}>Настроить свою кампанию</CtaLink>
           </div>

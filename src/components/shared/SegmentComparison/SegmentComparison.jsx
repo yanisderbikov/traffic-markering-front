@@ -27,6 +27,9 @@ const METRICS = [
   { key: 'budget', label: 'Бюджет', more: 'больше', less: 'меньше' },
 ];
 
+const hasMetric = (data) =>
+  data != null && (data.kopecks != null || data.medianKopecks != null || data.diffPercent != null);
+
 const headline = (metric, percent, base) => {
   const tone = toneOf(percent);
   if (tone === 'even') return `На уровне ${base}`;
@@ -159,7 +162,8 @@ const SegmentComparison = ({ publicId, owner = false, className = '' }) => {
             этой тематики
           </p>
           <div className={styles.metrics}>
-            {METRICS.map((metric) => (
+            {/* Гостю бэк не отдаёт сравнение бюджета — пустую строку не рисуем */}
+            {METRICS.filter((metric) => hasMetric(segment[metric.key])).map((metric) => (
               <MetricRow key={metric.key} metric={metric} data={segment[metric.key] || {}} />
             ))}
           </div>

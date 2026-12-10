@@ -174,13 +174,13 @@ const CampaignPage = () => {
   };
 
   if (loading) {
-    return <CampaignPageSkeleton boardPath={authorized ? '/app/board' : '/board'} />;
+    return <CampaignPageSkeleton boardPath={authorized ? '/app/board' : '/'} />;
   }
 
   if (pageError || !campaign) {
     return (
       <div className={ui.page}>
-        <Link to={authorized ? '/app/board' : '/board'} className={ui.backLink}>
+        <Link to={authorized ? '/app/board' : '/'} className={ui.backLink}>
           <Icon name="arrowLeft" size={16} /> К офферам
         </Link>
         {pageError ? (
@@ -200,7 +200,10 @@ const CampaignPage = () => {
   const availability = campaignAvailability(campaign);
   const { percent } = budgetProgress(campaign);
   const applyPath = `/campaigns/${publicId}/apply`;
-  const boardPath = authorized ? '/app/board' : '/board';
+  const boardPath = authorized ? '/app/board' : '/';
+  // Гостю бэк не отдаёт общий бюджет, число откликов и ссылки на файлы материалов
+  const budgetKnown = campaign.budgetKopecks != null;
+  const materialsLocked = !authorized && materials.some((material) => !material.url);
 
   const snapshot = isSnapshot(campaign);
   const rates = campaignRates(campaign);
@@ -377,7 +380,15 @@ const CampaignPage = () => {
 
           <h2 className={styles.blockTitle}>Материалы и условия</h2>
           {materials.length > 0 ? (
-            <MaterialList materials={materials} className={styles.materials} />
+            <>
+              <MaterialList materials={materials} className={styles.materials} />
+              {materialsLocked && (
+                <p className={ui.hint}>
+                  Файлы и ссылки откроются после{' '}
+                  <Link to={`/login?from=${encodeURIComponent(`/campaigns/${publicId}`)}`}>входа</Link>.
+                </p>
+              )}
+            </>
           ) : (
             <p className={ui.message}>Бренд не прикладывал материалы. Ориентируйтесь на описание.</p>
           )}
@@ -467,16 +478,20 @@ const CampaignPage = () => {
                 <span className={ui.kvValue}>{formatDay(campaign.endsAt)}</span>
               </div>
             )}
-            <div className={ui.kv}>
-              <span className={ui.kvKey}>Откликов</span>
-              <span className={ui.kvValue}>{campaign.applicationsCount ?? 0}</span>
-            </div>
-            <div className={styles.budgetTrack}>
-              <div className={ui.track} aria-hidden="true">
-                <div className={ui.fill} style={{ width: `${percent}%` }} />
+            {campaign.applicationsCount != null && (
+              <div className={ui.kv}>
+                <span className={ui.kvKey}>Откликов</span>
+                <span className={ui.kvValue}>{campaign.applicationsCount}</span>
               </div>
-              <span className={styles.budgetNote}>Выплачено {percent}% бюджета</span>
-            </div>
+            )}
+            {budgetKnown && (
+              <div className={styles.budgetTrack}>
+                <div className={ui.track} aria-hidden="true">
+                  <div className={ui.fill} style={{ width: `${percent}%` }} />
+                </div>
+                <span className={styles.budgetNote}>Выплачено {percent}% бюджета</span>
+              </div>
+            )}
             <div className={styles.asideCta}>{renderCta(true)}</div>
             <p className={styles.ctaNote}>{ctaNote}</p>
           </section>

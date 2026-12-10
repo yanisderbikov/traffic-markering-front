@@ -37,6 +37,8 @@ import FinancePayout from './components/FinancePayout/FinancePayout';
 import FinanceOperations from './components/FinanceOperations/FinanceOperations';
 import FinanceTopUps from './components/FinanceTopUps/FinanceTopUps';
 import Referral from './components/Referral/Referral';
+import CreatorRating from './components/CreatorRating/CreatorRating';
+import RatingCreator from './components/CreatorRating/RatingCreator';
 import Studio from './components/Studio/Studio';
 import Info from './components/Info/Info';
 import DocumentPage from './components/Info/DocumentPage';
@@ -45,6 +47,7 @@ import DocumentPage from './components/Info/DocumentPage';
 // динамические шаблоны ниже, — 404 (и такие страницы закрываем от индексации).
 const KNOWN_PATHS = new Set([
   '/',
+  '/welcome',
   '/adv',
   '/creator',
   '/board',
@@ -74,6 +77,7 @@ const KNOWN_PATHS = new Set([
   '/app/profile',
   '/app/profile/socials',
   '/app/referral',
+  '/app/rating',
 ]);
 
 // Динамические маршруты: карточка объявления и редактор объявления.
@@ -86,11 +90,18 @@ const DYNAMIC_PATHS = [
   /^\/app\/wallet\/[A-Z0-9]+$/,
   /^\/app\/finance\/payouts\/[A-Z0-9]+$/,
   /^\/app\/finance\/operations\/[A-Z0-9]+$/,
+  /^\/app\/rating\/\d+$/,
 ];
 
 // Заголовок и описание вкладки по пути. Ключ — уже нормализованный pathname.
 const PAGE_SEO = {
+  // Главная для гостя — доска офферов: смотреть можно без входа, откликаться — после
   '/': {
+    title: 'офферы — offer',
+    description:
+      'Открытые офферы на рекламные интеграции: ставка за 1000 просмотров и остаток бюджета. Берите оффер в работу и зарабатывайте на просмотрах.',
+  },
+  '/welcome': {
     title: 'offer — монетизируй охваты',
     description:
       'Бренды покупают измеримый охват, креаторы создают контент и зарабатывают на просмотрах. Прозрачные ставки, понятный бюджет.',
@@ -204,11 +215,21 @@ function App() {
       <Routes>
         <Route
           path="/"
-          element={apiClient.hasLiveToken() ? <Navigate to="/app" replace /> : <Landing />}
+          element={apiClient.hasLiveToken() ? <Navigate to="/app" replace /> : <Board />}
         />
+        <Route path="/welcome" element={<Landing />} />
         <Route path="/adv" element={<AdvLanding />} />
         <Route path="/creator" element={<CreatorLanding />} />
-        <Route path="/board" element={<Board />} />
+        {/* Старый адрес доски: гостя ведём на главную, где теперь доска, вошедшего — в кабинет */}
+        <Route
+          path="/board"
+          element={
+            <Navigate
+              to={{ pathname: apiClient.hasLiveToken() ? '/app/board' : '/', search: location.search }}
+              replace
+            />
+          }
+        />
         <Route element={<ShellSwitch />}>
           <Route path="/campaigns/:publicId" element={<CampaignPage />} />
           <Route path="/campaigns/:publicId/apply" element={<ApplyPage />} />
@@ -221,6 +242,10 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/app" element={<AppHome />} />
           <Route path="/app/board" element={<Board embedded />} />
+          <Route element={<RequireTab tab="RATING" />}>
+            <Route path="/app/rating" element={<CreatorRating />} />
+            <Route path="/app/rating/:userId" element={<RatingCreator />} />
+          </Route>
           <Route element={<RequireTab tab="CAMPAIGNS" />}>
             <Route path="/app/campaigns" element={<CustomerCampaigns />} />
             {/* campaignId = "new" — создание объявления, uuid — правка и отклики. */}

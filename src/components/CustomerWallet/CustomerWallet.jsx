@@ -68,7 +68,7 @@ const CustomerWallet = () => {
     e.preventDefault();
     const amountKopecks = rubToKopecks(amountRub);
     if (amountKopecks == null || amountKopecks <= 0) {
-      setAmountError('Сумма в рублях, больше нуля');
+      setAmountError('Сумма в долларах, больше нуля');
       amountRef.current?.focus();
       return;
     }
@@ -178,7 +178,7 @@ const CustomerWallet = () => {
             <li>Финансист сверит поступление и зачислит деньги на баланс.</li>
           </ol>
           <div className={styles.topUpForm}>
-            <Field label="Сумма, ₽" className={styles.amount}>
+            <Field label="Сумма, $" className={styles.amount}>
               <input
                 ref={amountRef}
                 type="text"

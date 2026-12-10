@@ -81,7 +81,7 @@ const FinanceCustomer = () => {
     const nextErrors = {
       amountRub:
         amountKopecks == null || amountKopecks <= 0
-          ? 'Сумма в рублях, больше нуля'
+          ? 'Сумма в долларах, больше нуля'
           : amountKopecks > (wallet?.balanceKopecks ?? 0)
             ? `Свободно только ${formatRubles(wallet?.balanceKopecks ?? 0)}`
             : '',
@@ -180,7 +180,7 @@ const FinanceCustomer = () => {
           .
         </p>
         <div className={styles.formGrid}>
-          <Field label="Сумма, ₽ *">
+          <Field label="Сумма, $ *">
             <input
               type="text"
               inputMode="decimal"

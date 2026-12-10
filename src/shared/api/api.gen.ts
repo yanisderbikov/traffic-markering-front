@@ -222,19 +222,19 @@ export interface CampaignCreateUpdateRequestDTO {
    */
   topic?: string;
   /**
-   * Ставка за 1000 просмотров, в копейках; обязательна для запуска
+   * Ставка за 1000 просмотров, в центах; обязательна для запуска
    * @format int64
    * @example 35000
    */
   ratePerThousandKopecks?: number;
   /**
-   * Выделенный бюджет, в копейках; обязателен для запуска
+   * Выделенный бюджет, в центах; обязателен для запуска
    * @format int64
    * @example 5000000
    */
   budgetKopecks?: number;
   /**
-   * С какой накопленной по объявлению суммы креатор может выводить заработанное, в копейках; обязателен для запуска
+   * С какой накопленной по объявлению суммы креатор может выводить заработанное, в центах; обязателен для запуска
    * @format int64
    * @example 300000
    */
@@ -307,13 +307,13 @@ export interface CampaignCreateUpdateRequestDTO {
    */
   promoBenefit?: string;
   /**
-   * SNAPSHOT: надбавка к базовой ставке за ссылку в профиле, в копейках за 1000 просмотров; 0 или null — не предлагается
+   * SNAPSHOT: надбавка к базовой ставке за ссылку в профиле, в центах за 1000 просмотров; 0 или null — не предлагается
    * @format int64
    * @example 30000
    */
   linkBonusPerThousandKopecks?: number;
   /**
-   * SNAPSHOT: надбавка к базовой ставке за промокод в закрепе, в копейках за 1000 просмотров; 0 или null — не предлагается
+   * SNAPSHOT: надбавка к базовой ставке за промокод в закрепе, в центах за 1000 просмотров; 0 или null — не предлагается
    * @format int64
    * @example 20000
    */
@@ -327,7 +327,7 @@ export interface CampaignCreateUpdateRequestDTO {
    */
   placementRetentionDays?: number;
   /**
-   * SNAPSHOT: потолок вознаграждения за один ролик, в копейках; null — без потолка
+   * SNAPSHOT: потолок вознаграждения за один ролик, в центах; null — без потолка
    * @format int64
    * @example 1000000
    */
@@ -407,32 +407,32 @@ export interface CampaignDTO {
    */
   topicDescription?: string;
   /**
-   * Средняя ставка за 1000 просмотров по тематике, в копейках; null — неизвестна
+   * Средняя ставка за 1000 просмотров по тематике, в центах; null — неизвестна
    * @format int64
    */
   topicAverageRatePerThousandKopecks?: number;
   /**
-   * Ставка за 1000 просмотров, в копейках
+   * Ставка за 1000 просмотров, в центах
    * @format int64
    */
   ratePerThousandKopecks?: number;
   /**
-   * Выделенный бюджет, в копейках
+   * Выделенный бюджет, в центах
    * @format int64
    */
   budgetKopecks?: number;
   /**
-   * Уже начислено креаторам, в копейках
+   * Уже начислено креаторам, в центах
    * @format int64
    */
   spentKopecks?: number;
   /**
-   * Остаток бюджета, в копейках
+   * Остаток бюджета, в центах
    * @format int64
    */
   remainingKopecks?: number;
   /**
-   * С какой накопленной по объявлению суммы креатор может выводить заработанное, в копейках
+   * С какой накопленной по объявлению суммы креатор может выводить заработанное, в центах
    * @format int64
    */
   minPayoutKopecks?: number;
@@ -486,12 +486,12 @@ export interface CampaignDTO {
   /** Что даёт промокод зрителю */
   promoBenefit?: string;
   /**
-   * Надбавка за ссылку в профиле, в копейках за 1000 просмотров
+   * Надбавка за ссылку в профиле, в центах за 1000 просмотров
    * @format int64
    */
   linkBonusPerThousandKopecks?: number;
   /**
-   * Надбавка за промокод в закрепе, в копейках за 1000 просмотров
+   * Надбавка за промокод в закрепе, в центах за 1000 просмотров
    * @format int64
    */
   promoBonusPerThousandKopecks?: number;
@@ -505,7 +505,7 @@ export interface CampaignDTO {
    */
   placementRetentionDays?: number;
   /**
-   * Потолок вознаграждения за ролик, в копейках; null — без потолка
+   * Потолок вознаграждения за ролик, в центах; null — без потолка
    * @format int64
    */
   maxRewardPerVideoKopecks?: number;
@@ -576,12 +576,12 @@ export interface ApplicationDTO {
   /** Когда объявление перестаёт принимать отклики и ролики, ISO-8601; null — бессрочно */
   campaignEndsAt?: string;
   /**
-   * Ставка объявления за 1000 просмотров, в копейках
+   * Ставка объявления за 1000 просмотров, в центах
    * @format int64
    */
   ratePerThousandKopecks?: number;
   /**
-   * Порог вывода объявления: с какой накопленной по нему суммы креатор может выводить, в копейках
+   * Порог вывода объявления: с какой накопленной по нему суммы креатор может выводить, в центах
    * @format int64
    */
   minPayoutKopecks?: number;
@@ -626,14 +626,14 @@ export interface ApplicationDTO {
   /** Известна ли география просмотров (для «весь мир» всегда true) */
   viewsGeographyKnown?: boolean;
   /**
-   * Начислено креатору, в копейках
+   * Начислено креатору, в центах
    * @format int64
    */
   accruedKopecks?: number;
   /** Когда просмотры обновлялись в последний раз, ISO-8601 */
   viewsSyncedAt?: string;
   /**
-   * Уже зачислено в кошелёк креатора, в копейках
+   * Уже зачислено в кошелёк креатора, в центах
    * @format int64
    */
   creditedKopecks?: number;
@@ -675,17 +675,17 @@ export interface ApplicationDTO {
 /** Условия и состояние работы «ссылка и промокод»: ставки, снимок при подаче, материалы, надбавки */
 export interface ApplicationPlacementDTO {
   /**
-   * Базовая ставка за 1000 просмотров на момент взятия оффера, в копейках
+   * Базовая ставка за 1000 просмотров на момент взятия оффера, в центах
    * @format int64
    */
   baseRatePerThousandKopecks?: number;
   /**
-   * Надбавка за ссылку в профиле, в копейках за 1000 просмотров; 0 — не предлагается
+   * Надбавка за ссылку в профиле, в центах за 1000 просмотров; 0 — не предлагается
    * @format int64
    */
   linkBonusPerThousandKopecks?: number;
   /**
-   * Надбавка за промокод в закрепе, в копейках за 1000 просмотров; 0 — не предлагается
+   * Надбавка за промокод в закрепе, в центах за 1000 просмотров; 0 — не предлагается
    * @format int64
    */
   promoBonusPerThousandKopecks?: number;
@@ -726,7 +726,7 @@ export interface ApplicationPlacementDTO {
    */
   retentionDays?: number;
   /**
-   * Потолок вознаграждения за ролик, в копейках; null — без потолка
+   * Потолок вознаграждения за ролик, в центах; null — без потолка
    * @format int64
    */
   maxRewardPerVideoKopecks?: number;
@@ -828,7 +828,7 @@ export interface PlacementProofRequestDTO {
 /** Заявка заказчика на пополнение: сколько он собирается перевести */
 export interface TopUpCreateRequestDTO {
   /**
-   * Сумма в копейках
+   * Сумма в центах
    * @format int64
    * @example 5000000
    */
@@ -837,7 +837,7 @@ export interface TopUpCreateRequestDTO {
 
 /** Одна сторона движения денег: откуда они ушли или куда пришли */
 export interface FlowPointDTO {
-  /** EXTERNAL, CUSTOMER_WALLET, CAMPAIGN, CREATOR_WALLET, TRON или PARTNER_PROGRAM */
+  /** EXTERNAL, CUSTOMER_WALLET, CAMPAIGN, CREATOR_WALLET, TRON, PARTNER_PROGRAM или ADMIN */
   kind?: string;
   /**
    * Подпись для человека
@@ -875,15 +875,15 @@ export interface ProofDTO {
 export interface TransferDTO {
   /** Адрес кошелька TRON, куда ушли USDT; null для пополнения */
   tronAddress?: string;
-  /** Курс USDT/RUB, зафиксированный при создании заявки; null у заявок, созданных до фиксации курса */
+  /** Курс USDT/USD, зафиксированный при создании заявки (всегда 1); null у заявок, созданных до фиксации курса */
   usdtRate?: number;
   /**
-   * Комиссия платформы, в копейках: у пополнения платится сверху, у выводов удерживается из суммы
+   * Комиссия платформы, в центах: у пополнения платится сверху, у выводов удерживается из суммы
    * @format int64
    */
   commissionKopecks?: number;
   /**
-   * Сколько в рублях уходит переводом USDT: у пополнения сумма с комиссией, у выводов — за вычетом комиссии
+   * Сколько в долларах уходит переводом USDT: у пополнения сумма с комиссией, у выводов — за вычетом комиссии
    * @format int64
    */
   transferKopecks?: number;
@@ -918,7 +918,7 @@ export interface WalletTransactionDTO {
    * @example "K7Q2M9XA"
    */
   publicId?: string;
-  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD */
+  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD, ADMIN_CREDIT */
   type?: string;
   /**
    * Человекочитаемый тип
@@ -926,12 +926,12 @@ export interface WalletTransactionDTO {
    */
   typeDescription?: string;
   /**
-   * Сумма в копейках: плюс — деньги пришли в кошелёк, минус — ушли
+   * Сумма в центах: плюс — деньги пришли в кошелёк, минус — ушли
    * @format int64
    */
   amountKopecks?: number;
   /**
-   * Свободный остаток после операции, в копейках
+   * Свободный остаток после операции, в центах
    * @format int64
    */
   balanceAfterKopecks?: number;
@@ -1241,7 +1241,7 @@ export interface PartnerDTO {
    */
   activeCount?: number;
   /**
-   * Заработано за всё время, в копейках
+   * Заработано за всё время, в центах
    * @format int64
    */
   earnedKopecks?: number;
@@ -1258,7 +1258,7 @@ export interface PartnerReferralDTO {
   /** Когда зарегистрировался, ISO-8601 */
   joinedAt?: string;
   /**
-   * Сколько партнёр заработал на нём, в копейках
+   * Сколько партнёр заработал на нём, в центах
    * @format int64
    */
   earnedKopecks?: number;
@@ -1286,12 +1286,12 @@ export interface PartnerRewardDTO {
    */
   sourceTypeDescription?: string;
   /**
-   * Комиссия платформы с операции, в копейках
+   * Комиссия платформы с операции, в центах
    * @format int64
    */
   commissionKopecks?: number;
   /**
-   * Доля партнёра, в копейках
+   * Доля партнёра, в центах
    * @format int64
    */
   rewardKopecks?: number;
@@ -1336,7 +1336,7 @@ export interface TransferRejectRequestDTO {
 /** Вывод из кошелька заказчика: USDT уже отправлены, финансист прикладывает документы */
 export interface WalletOperationRequestDTO {
   /**
-   * Сумма в копейках
+   * Сумма в центах
    * @format int64
    * @example 5000000
    */
@@ -1373,7 +1373,7 @@ export interface WalletOperationRequestDTO {
 /** Заявка креатора на вывод USDT (TRC-20) */
 export interface PayoutCreateRequestDTO {
   /**
-   * Сколько вывести, в копейках; не больше доступного
+   * Сколько вывести, в центах; не больше доступного
    * @format int64
    * @example 300000
    */
@@ -1411,7 +1411,7 @@ export interface CampaignTopicDTO {
    */
   description?: string;
   /**
-   * Средняя ставка за 1000 просмотров по тематике, в копейках; null — неизвестна: тематику добавил заказчик
+   * Средняя ставка за 1000 просмотров по тематике, в центах; null — неизвестна: тематику добавил заказчик
    * @format int64
    * @example 20000
    */
@@ -1690,17 +1690,17 @@ export interface SnapshotQuoteDTO {
   /** Ролик не дотянул до порога оплаты: сумма 0 */
   belowMinPaidViews?: boolean;
   /**
-   * Ставка за 1000 просмотров, в копейках: база
+   * Ставка за 1000 просмотров, в центах: база
    * @format int64
    */
   baseRatePerThousandKopecks?: number;
   /**
-   * Надбавка за ссылку, в копейках за 1000 просмотров
+   * Надбавка за ссылку, в центах за 1000 просмотров
    * @format int64
    */
   linkBonusPerThousandKopecks?: number;
   /**
-   * Надбавка за промокод, в копейках за 1000 просмотров
+   * Надбавка за промокод, в центах за 1000 просмотров
    * @format int64
    */
   promoBonusPerThousandKopecks?: number;
@@ -1714,17 +1714,17 @@ export interface SnapshotQuoteDTO {
   /** Выбрана надбавка за промокод */
   withPromo?: boolean;
   /**
-   * База, в копейках
+   * База, в центах
    * @format int64
    */
   baseKopecks?: number;
   /**
-   * Надбавка за ссылку, в копейках; 0 — не выбрана
+   * Надбавка за ссылку, в центах; 0 — не выбрана
    * @format int64
    */
   linkKopecks?: number;
   /**
-   * Надбавка за промокод, в копейках; 0 — не выбрана
+   * Надбавка за промокод, в центах; 0 — не выбрана
    * @format int64
    */
   promoKopecks?: number;
@@ -1795,7 +1795,7 @@ export interface FraudApplicationDTO {
   /** Замер просмотров ролика в конкретный момент */
   latestSnapshot?: ViewSnapshotDTO;
   /**
-   * Начислено, но ещё не зачислено в кошелёк, в копейках
+   * Начислено, но ещё не зачислено в кошелёк, в центах
    * @format int64
    */
   uncreditedKopecks?: number;
@@ -1974,17 +1974,17 @@ export interface WalletDTO {
   /** Компания заказчика; null — профиль не заполнен */
   customerCompany?: string;
   /**
-   * Свободные средства, в копейках
+   * Свободные средства, в центах
    * @format int64
    */
   balanceKopecks?: number;
   /**
-   * Сумма бюджетов всех объявлений заказчика, в копейках
+   * Сумма бюджетов всех объявлений заказчика, в центах
    * @format int64
    */
   allocatedKopecks?: number;
   /**
-   * Уже начислено креаторам по всем объявлениям, в копейках
+   * Уже начислено креаторам по всем объявлениям, в центах
    * @format int64
    */
   spentKopecks?: number;
@@ -2005,7 +2005,7 @@ export interface OperationRowDTO {
    * @example "K7Q2M9XA"
    */
   publicId?: string;
-  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD */
+  /** Тип: TOP_UP, WITHDRAWAL, ALLOCATION, RELEASE, EARNING, PAYOUT, REFERRAL_REWARD, ADMIN_CREDIT */
   type?: string;
   /**
    * Что за операция
@@ -2015,7 +2015,7 @@ export interface OperationRowDTO {
   /** Уточнение: объявление или комментарий; может быть null */
   subtitle?: string;
   /**
-   * Сумма в копейках со знаком относительно кошелька
+   * Сумма в центах со знаком относительно кошелька
    * @format int64
    */
   amountKopecks?: number;
@@ -2086,23 +2086,23 @@ export interface SocialModeDTO {
   available?: boolean;
 }
 
-/** Курс USDT/RUB на бирже Rapira: сколько рублей стоит 1 USDT */
+/** Курс USDT/USD: фиксированный, 1 USDT = 1 $ */
 export interface UsdtRateDTO {
   /**
-   * Цена покупки 1 USDT в рублях
-   * @example 86.76
+   * Цена покупки 1 USDT в долларах (всегда 1)
+   * @example 1
    */
   askPrice?: number;
   /**
-   * Цена продажи 1 USDT в рублях
-   * @example 86.73
+   * Цена продажи 1 USDT в долларах (всегда 1)
+   * @example 1
    */
   bidPrice?: number;
-  /** Когда курс получен с биржи, ISO-8601 */
+  /** Когда курс получен, ISO-8601 */
   fetchedAt?: string;
   /**
    * Источник курса
-   * @example "Rapira"
+   * @example "fixed"
    */
   source?: string;
 }
@@ -2130,27 +2130,27 @@ export interface CampaignBoardDTO {
   /** Временная ссылка на фотографию; null — фото не загружено */
   photoUrl?: string;
   /**
-   * Ставка за 1000 просмотров, в копейках
+   * Ставка за 1000 просмотров, в центах
    * @format int64
    */
   ratePerThousandKopecks?: number;
   /**
-   * Выделенный бюджет, в копейках
+   * Выделенный бюджет, в центах
    * @format int64
    */
   budgetKopecks?: number;
   /**
-   * Уже начислено креаторам, в копейках
+   * Уже начислено креаторам, в центах
    * @format int64
    */
   spentKopecks?: number;
   /**
-   * Остаток бюджета, в копейках
+   * Остаток бюджета, в центах
    * @format int64
    */
   remainingKopecks?: number;
   /**
-   * С какой накопленной по объявлению суммы креатор может выводить заработанное, в копейках
+   * С какой накопленной по объявлению суммы креатор может выводить заработанное, в центах
    * @format int64
    */
   minPayoutKopecks?: number;
@@ -2190,12 +2190,12 @@ export interface CampaignBoardDTO {
   /** Как платит объявление: CONTINUOUS или SNAPSHOT («ссылка и промокод») */
   paymentModel?: string;
   /**
-   * Надбавка за ссылку в профиле, в копейках за 1000 просмотров; 0 — нет
+   * Надбавка за ссылку в профиле, в центах за 1000 просмотров; 0 — нет
    * @format int64
    */
   linkBonusPerThousandKopecks?: number;
   /**
-   * Надбавка за промокод в закрепе, в копейках за 1000 просмотров; 0 — нет
+   * Надбавка за промокод в закрепе, в центах за 1000 просмотров; 0 — нет
    * @format int64
    */
   promoBonusPerThousandKopecks?: number;
@@ -2241,7 +2241,7 @@ export interface CampaignSegmentDTO {
   /** Ставка или бюджет объявления против других объявлений его тематики */
   budget?: CampaignSegmentMetricDTO;
   /**
-   * Средняя рыночная ставка за 1000 просмотров по тематике, в копейках; null — неизвестна: тематику добавил заказчик
+   * Средняя рыночная ставка за 1000 просмотров по тематике, в центах; null — неизвестна: тематику добавил заказчик
    * @format int64
    * @example 20000
    */
@@ -2257,13 +2257,13 @@ export interface CampaignSegmentDTO {
 /** Ставка или бюджет объявления против других объявлений его тематики */
 export interface CampaignSegmentMetricDTO {
   /**
-   * Значение у этого объявления, в копейках; null — не заполнено
+   * Значение у этого объявления, в центах; null — не заполнено
    * @format int64
    * @example 18000
    */
   kopecks?: number;
   /**
-   * Медиана по другим объявлениям тематики, в копейках; null — сравнивать не с чем
+   * Медиана по другим объявлениям тематики, в центах; null — сравнивать не с чем
    * @format int64
    * @example 15000
    */
@@ -2287,27 +2287,27 @@ export interface CreatorWalletDTO {
   /** @format int64 */
   userId?: number;
   /**
-   * Доступно к выводу, в копейках
+   * Доступно к выводу, в центах
    * @format int64
    */
   balanceKopecks?: number;
   /**
-   * Зарезервировано в незакрытых заявках на вывод, в копейках
+   * Зарезервировано в незакрытых заявках на вывод, в центах
    * @format int64
    */
   reservedKopecks?: number;
   /**
-   * Выведено по подтверждённым заявкам, в копейках
+   * Выведено по подтверждённым заявкам, в центах
    * @format int64
    */
   paidOutKopecks?: number;
   /**
-   * Всего зачислено в кошелёк за просмотры, в копейках
+   * Всего зачислено в кошелёк за просмотры, в центах
    * @format int64
    */
   earnedKopecks?: number;
   /**
-   * Начислено по откликам, но ещё не в кошельке: ждёт порога вывода объявления или ночного зачисления, в копейках
+   * Начислено по откликам, но ещё не в кошельке: ждёт порога вывода объявления или ночного зачисления, в центах
    * @format int64
    */
   pendingKopecks?: number;
@@ -2324,19 +2324,19 @@ export interface CreatorWalletDTO {
 /** Медианы по запущенным объявлениям площадки; пока объявлений нет — базовые значения */
 export interface CampaignBenchmarkDTO {
   /**
-   * Медианная ставка за 1000 просмотров, в копейках
+   * Медианная ставка за 1000 просмотров, в центах
    * @format int64
    * @example 15000
    */
   medianRatePerThousandKopecks?: number;
   /**
-   * Медианный бюджет объявления, в копейках
+   * Медианный бюджет объявления, в центах
    * @format int64
    * @example 10000000
    */
   medianBudgetKopecks?: number;
   /**
-   * Минимальный бюджет, с которым объявление можно запустить, в копейках
+   * Минимальный бюджет, с которым объявление можно запустить, в центах
    * @format int64
    * @example 1000000
    */
@@ -2854,7 +2854,7 @@ export class Api<
       }),
 
     /**
-     * @description Заказчик сам заводит пополнение на сумму в копейках и получает адрес TRON платформы, куда перевести USDT. Баланс не меняется, пока финансист не подтвердит поступление. 503 — адрес для пополнения не настроен
+     * @description Заказчик сам заводит пополнение на сумму в центах и получает адрес TRON платформы, куда перевести USDT. Баланс не меняется, пока финансист не подтвердит поступление. 503 — адрес для пополнения не настроен
      *
      * @tags Wallet
      * @name RequestTopUp
@@ -3563,7 +3563,7 @@ export class Api<
       }),
 
     /**
-     * @description Объявления текущего заказчика, новые сверху; суммы в копейках
+     * @description Объявления текущего заказчика, новые сверху; суммы в центах
      *
      * @tags Campaign
      * @name MyCampaigns
@@ -3580,7 +3580,7 @@ export class Api<
       }),
 
     /**
-     * @description Ставка и бюджет в копейках; platforms — с каких площадок принимаются ролики; статус можно не передавать — тогда объявление создаётся черновиком; второй незаконченный черновик создать нельзя — 409
+     * @description Ставка и бюджет в центах; platforms — с каких площадок принимаются ролики; статус можно не передавать — тогда объявление создаётся черновиком; второй незаконченный черновик создать нельзя — 409
      *
      * @tags Campaign
      * @name CreateCampaign
@@ -4100,7 +4100,7 @@ export class Api<
       }),
 
     /**
-     * @description Свободный остаток, сумма бюджетов объявлений и сколько уже начислено креаторам; суммы в копейках
+     * @description Свободный остаток, сумма бюджетов объявлений и сколько уже начислено креаторам; суммы в центах
      *
      * @tags Wallet
      * @name MyWallet
@@ -4259,11 +4259,11 @@ export class Api<
       }),
 
     /**
-     * @description Берётся с биржи Rapira и кешируется на минуту; если биржа недоступна — отдаётся последний полученный курс, без него 502
+     * @description Фиксированный курс 1 USDT = 1 $
      *
      * @tags Rates
      * @name Usdt
-     * @summary Курс USDT/RUB
+     * @summary Курс USDT/USD
      * @request GET:/api/public/rates/usdt
      */
     usdt: (params: RequestParams = {}) =>
@@ -4319,7 +4319,7 @@ export class Api<
       }),
 
     /**
-     * @description Полная карточка объявления для страницы отклика; суммы в копейках
+     * @description Полная карточка объявления для страницы отклика; суммы в центах
      *
      * @tags PublicBoard
      * @name BoardCampaign
@@ -4402,7 +4402,8 @@ export class Api<
           | "RELEASE"
           | "EARNING"
           | "PAYOUT"
-          | "REFERRAL_REWARD";
+          | "REFERRAL_REWARD"
+          | "ADMIN_CREDIT";
         status?:
           | "DONE"
           | "PENDING"
@@ -4542,7 +4543,7 @@ export class Api<
       }),
 
     /**
-     * @description Медианная ставка за 1000 просмотров и медианный бюджет по всем запущенным объявлениям, в копейках; пока таких объявлений нет — 150 ₽ и 100 000 ₽. Минимальный бюджет для запуска объявления, в копейках (настройка CAMPAIGN_MIN_BUDGET_RUB). Сколько процентов бюджета может составлять порог вывода (настройка CAMPAIGN_MAX_PAYOUT_BUDGET_PERCENT). Плюс до 10 самых популярных тематик со средней ставкой за 1000 просмотров по каждой
+     * @description Медианная ставка за 1000 просмотров и медианный бюджет по всем запущенным объявлениям, в центах; пока таких объявлений нет — значения по умолчанию из настроек. Минимальный бюджет для запуска объявления, в центах (настройка CAMPAIGN_MIN_BUDGET_RUB). Сколько процентов бюджета может составлять порог вывода (настройка CAMPAIGN_MAX_PAYOUT_BUDGET_PERCENT). Плюс до 10 самых популярных тематик со средней ставкой за 1000 просмотров по каждой
      *
      * @tags Campaign
      * @name CampaignBenchmarks

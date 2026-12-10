@@ -43,6 +43,7 @@ const TITLES = {
   TOP_UP: 'Заявка на пополнение',
   WITHDRAWAL: 'Вывод',
   REFERRAL_REWARD: 'Партнёрское вознаграждение',
+  ADMIN_CREDIT: 'Начисление администратором',
 };
 
 const REJECT_PROMPT = {
@@ -300,7 +301,7 @@ const OperationPage = ({ scope = 'earnings' }) => {
           <div className={styles.actions}>
             <p className={styles.actionText}>
               Время на оплату вышло — заявка просрочена. Если вы уже перевели деньги, напишите{' '}
-              <ManagerLink />. Иначе создайте новую заявку: курс и сумма к переводу пересчитаются.
+              <ManagerLink />. Иначе создайте новую заявку.
             </p>
             <Link to="/app/wallet" className={ui.btnPrimary}>
               Новая заявка
