@@ -15,6 +15,7 @@ import { formatRubles, formatViews } from '../../shared/money';
 import { CAMPAIGN_STATUS_LABELS } from '../../shared/dictionaries';
 import FitRubles from '../shared/FitRubles/FitRubles';
 import Skeleton, { SkeletonTableRows } from '../shared/Skeleton/Skeleton';
+import RatingTeaser from '../CreatorRating/RatingTeaser';
 import ui from '../../shared/ui.module.css';
 import styles from './AppHome.module.css';
 
@@ -183,6 +184,8 @@ const CustomerHome = () => {
           </span>
         </div>
       </div>
+
+      <RatingTeaser />
 
       <div className={styles.customerMid}>
         <section className={ui.card}>

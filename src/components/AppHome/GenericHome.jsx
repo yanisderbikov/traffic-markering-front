@@ -7,6 +7,7 @@ import { formatRubles, formatViews } from '../../shared/money';
 import { ROLE_LABELS } from '../../shared/dictionaries';
 import { useRequest } from './useRequest';
 import Skeleton from '../shared/Skeleton/Skeleton';
+import RatingTeaser from '../CreatorRating/RatingTeaser';
 import {
   applicationStats,
   asList,
@@ -259,6 +260,8 @@ const GenericHome = () => {
           ))}
         </div>
       )}
+
+      <RatingTeaser />
     </div>
   );
 };
