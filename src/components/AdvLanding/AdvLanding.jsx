@@ -5,6 +5,7 @@ import PublicLayout from '../shared/PublicLayout/PublicLayout';
 import BudgetBar from '../shared/BudgetBar/BudgetBar';
 import SocialIcon from '../shared/SocialIcon/SocialIcon';
 import Icon from '../shared/Icon/Icon';
+import ManagerLink from '../shared/ManagerLink/ManagerLink';
 import {
   normalizeReferralCode,
   registerWithReferral,
@@ -165,8 +166,12 @@ const FAQ = [
   },
   {
     question: 'Как пополнить кошелёк?',
-    answer:
-      'Переводом USDT в сети TRC-20. Менеджер финансов проводит операцию, а вы подтверждаете её в истории кошелька. Вывод устроен так же.',
+    answer: (
+      <>
+        Переводом USDT в сети TRC-20. <ManagerLink>Менеджер финансов</ManagerLink> проводит операцию, а
+        вы подтверждаете её в истории кошелька. Вывод устроен так же.
+      </>
+    ),
   },
   {
     question: 'Как работает регион просмотров?',

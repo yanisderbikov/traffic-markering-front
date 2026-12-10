@@ -4,6 +4,7 @@ import PublicLayout from '../shared/PublicLayout/PublicLayout';
 import BudgetBar from '../shared/BudgetBar/BudgetBar';
 import SocialIcon from '../shared/SocialIcon/SocialIcon';
 import Icon from '../shared/Icon/Icon';
+import ManagerLink from '../shared/ManagerLink/ManagerLink';
 import { formatRubles, formatViews } from '../../shared/money';
 import { REGISTER_CREATOR } from '../../shared/routes';
 import styles from './CreatorLanding.module.css';
@@ -120,7 +121,12 @@ const PAYOUT_STEPS = [
   { title: 'Заявка на вывод', text: 'Нажимаешь «Вывести» и указываешь сумму и адрес кошелька TRON.' },
   {
     title: 'Перевод в USDT',
-    text: 'Менеджер финансов отправляет USDT в сети TRC-20 и прикладывает номер транзакции и скриншоты.',
+    text: (
+      <>
+        <ManagerLink>Менеджер финансов</ManagerLink> отправляет USDT в сети TRC-20 и прикладывает номер
+        транзакции и скриншоты.
+      </>
+    ),
   },
   { title: 'Подтверждение', text: 'Проверяешь поступление и подтверждаешь получение в истории операций.' },
 ];
