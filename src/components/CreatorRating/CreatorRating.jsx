@@ -39,9 +39,6 @@ const CreatorRating = () => {
 
   return (
     <div className={ui.page}>
-      <Link to="/app" className={ui.backLink}>
-        ← На главную
-      </Link>
       <header className={ui.pageHead}>
         <div className={ui.pageHeadMain}>
           <span className={ui.eyebrow}>Рейтинг</span>

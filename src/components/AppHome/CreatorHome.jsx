@@ -10,7 +10,6 @@ import { formatShortDate } from '../../shared/dates';
 import WorkCard, { WorkCardSkeleton } from '../shared/WorkCard/WorkCard';
 import FitRubles from '../shared/FitRubles/FitRubles';
 import Skeleton from '../shared/Skeleton/Skeleton';
-import RatingTeaser from '../CreatorRating/RatingTeaser';
 import ui from '../../shared/ui.module.css';
 import styles from './AppHome.module.css';
 
@@ -162,8 +161,6 @@ const CreatorHome = () => {
           </div>
         </div>
       </div>
-
-      <RatingTeaser />
 
       <div className={ui.sectionHead}>
         <h2 className={ui.sectionTitle}>Мои работы</h2>
