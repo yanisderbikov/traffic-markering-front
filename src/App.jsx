@@ -242,9 +242,10 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/app" element={<AppHome />} />
           <Route path="/app/board" element={<Board embedded />} />
-          {/* Рейтинг креаторов виден всем вошедшим, отдельной вкладки под него нет — вход с главной */}
-          <Route path="/app/rating" element={<CreatorRating />} />
-          <Route path="/app/rating/:userId" element={<RatingCreator />} />
+          <Route element={<RequireTab tab="RATING" />}>
+            <Route path="/app/rating" element={<CreatorRating />} />
+            <Route path="/app/rating/:userId" element={<RatingCreator />} />
+          </Route>
           <Route element={<RequireTab tab="CAMPAIGNS" />}>
             <Route path="/app/campaigns" element={<CustomerCampaigns />} />
             {/* campaignId = "new" — создание объявления, uuid — правка и отклики. */}
