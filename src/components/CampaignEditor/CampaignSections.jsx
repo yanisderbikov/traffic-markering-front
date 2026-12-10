@@ -86,7 +86,7 @@ const MoneyInput = ({ editor, id, name }) => (
       onChange={editor.setMoneyField}
       {...inputProps(editor, name)}
     />
-    <span className={styles.moneyUnit}>₽</span>
+    <span className={styles.moneyUnit}>$</span>
   </div>
 );
 
@@ -178,7 +178,7 @@ const RecommendedRate = ({ value, topic, onApply }) => {
       onClick={() => onApply(recommended)}
       title="Средняя ставка по тематике + 5%"
     >
-      Рекомендуем {recommended} ₽
+      Рекомендуем {formatRubles(rubToKopecks(recommended))}
     </button>
   );
 };
@@ -332,7 +332,7 @@ const TopicRates = ({ editor }) => {
                 autoComplete="off"
                 onChange={(e) => editor.setContentRate(index, e.target.value)}
               />
-              <span className={styles.moneyUnit}>₽</span>
+              <span className={styles.moneyUnit}>$</span>
             </div>
             <button
               type="button"

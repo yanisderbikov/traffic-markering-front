@@ -88,7 +88,7 @@ const CreatorEarnings = () => {
     const nextErrors = {
       amountRub:
         amountKopecks == null || amountKopecks <= 0
-          ? 'Сумма в рублях, больше нуля'
+          ? 'Сумма в долларах, больше нуля'
           : amountKopecks > max
             ? `Доступно только ${formatRubles(max)}`
             : '',
@@ -207,7 +207,7 @@ const CreatorEarnings = () => {
             <div className={styles.formGrid}>
               <div className={styles.field}>
                 <label className={ui.label} htmlFor="payout-amount">
-                  Сумма, ₽
+                  Сумма, $
                 </label>
                 <input
                   id="payout-amount"
@@ -235,7 +235,7 @@ const CreatorEarnings = () => {
                     />
                     <UsdtQuote
                       kopecks={totalWithCommission(payoutKopecks, commissionPercent, 'deducted')}
-                      label="Получите примерно"
+                      label="Получите"
                       className={styles.quote}
                     />
                   </>
