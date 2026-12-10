@@ -1,0 +1,173 @@
+/* ── Плашка на главной ── */
+.teaser {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 16px;
+  padding: 22px 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--card-radius);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.teaser:hover {
+  border-color: var(--color-accent);
+}
+
+.teaserHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.teaserTitle {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.teaserMore {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+.teaserEmpty {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--color-muted);
+}
+
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.podiumPlace {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-surface-alt);
+}
+
+.medal {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.podiumName {
+  overflow: hidden;
+  font-weight: 700;
+  color: var(--color-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podiumAmount {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-success);
+  white-space: nowrap;
+}
+
+/* ── Таблица рейтинга ── */
+.placeCol {
+  width: 4.5rem;
+}
+
+.place {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.whoName {
+  font-weight: 700;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.who:hover .whoName,
+a.whoName:hover {
+  color: var(--color-accent);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.pagerButtons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pagerLabel {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* ── Страница креатора ── */
+.creatorHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+}
+
+.bigAvatar {
+  width: 64px;
+  height: 64px;
+  font-size: 1.4rem;
+}
+
+.socials {
+  margin-top: 16px;
+}
+
+@media (max-width: 700px) {
+  .podium {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .podiumPlace {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .podiumAmount {
+    margin-left: auto;
+  }
+}
