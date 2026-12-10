@@ -1,27 +1,39 @@
-// Деньги везде (в БД, API и здесь) считаются в копейках — целыми числами,
-// чтобы не ловить ошибки округления float. В рубли переводим только для показа.
+// Деньги везде (в БД, API и здесь) считаются в центах — целыми числами,
+// чтобы не ловить ошибки округления float. В доллары переводим только для показа.
+//
+// Валюта — доллар США. «kopecks»/«rub» в именах функций, пропсов и полей API
+// (amountKopecks, formatRubles, rubToKopecks…) теперь означают центы и доллары
+// (минорные и основные единицы USD); имена оставлены ради совместимости.
 
 const RUB_FORMATTER = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+// Есть центы — показываем оба знака: «2 999,50 $», а не «2 999,5 $»
+const CENTS_FORMATTER = new Intl.NumberFormat('ru-RU', {
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
 const VIEWS_FORMATTER = new Intl.NumberFormat('ru-RU');
 
-/** Копейки → рубли числом: 150000 → 1500. */
+/** Центы → доллары числом: 150000 → 1500. */
 export const kopecksToRub = (kopecks) => {
   if (kopecks == null) return null;
   return Number(kopecks) / 100;
 };
 
-/** Копейки → строка для показа: 150000 → «1 500 ₽». */
+/** Центы → строка для показа: 150000 → «1 500 $», 299950 → «2 999,50 $». */
 export const formatRubles = (kopecks) => {
   if (kopecks == null) return '—';
-  return `${RUB_FORMATTER.format(Number(kopecks) / 100)} ₽`;
+  const cents = Number(kopecks);
+  const formatter = cents % 100 === 0 ? RUB_FORMATTER : CENTS_FORMATTER;
+  return `${formatter.format(cents / 100)} $`;
 };
 
 /**
- * Строка из инпута → копейки. Пользователь пишет и «1500», и «1500,50»,
+ * Строка из инпута → центы. Пользователь пишет и «1500», и «1500,50»,
  * поэтому запятую приводим к точке; пустое поле — это null, а не ноль,
  * иначе форма отправит на бэк нулевую ставку вместо «поле не заполнено».
  */
@@ -37,7 +49,7 @@ export const rubToKopecks = (value) => {
 /**
  * Строка из денежного инпута → она же с разрядами: «1500000» → «1 500 000»,
  * «1500,5» → «1 500,5». Хвостовая запятая не теряется, чтобы дробную часть
- * можно было допечатать; дробь режется до копеек.
+ * можно было допечатать; дробь режется до центов.
  */
 export const formatRubInput = (value) => {
   if (value == null) return '';
@@ -51,7 +63,7 @@ export const formatRubInput = (value) => {
   return `${grouped || '0'},${fractionParts.join('').slice(0, 2)}`;
 };
 
-/** Копейки со знаком → «+1 500 ₽» или «−300 ₽»: для журнала операций. */
+/** Центы со знаком → «+1 500 $» или «−300 $»: для журнала операций. */
 export const signedRubles = (kopecks) => {
   const amount = Number(kopecks) || 0;
   return `${amount < 0 ? '−' : '+'}${formatRubles(Math.abs(amount))}`;
@@ -78,9 +90,9 @@ export const parseIntInput = (value) => {
 const COMPACT_RUB_FORMATTER = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
 const COMPACT_RUB_UNITS = [
-  { size: 1_000_000_000, suffix: ' млрд ₽' },
-  { size: 1_000_000, suffix: ' млн ₽' },
-  { size: 1_000, suffix: ' к₽' },
+  { size: 1_000_000_000, suffix: ' млрд $' },
+  { size: 1_000_000, suffix: ' млн $' },
+  { size: 1_000, suffix: ' тыс. $' },
 ];
 
 const compactRubUnit = (rubles) => {
@@ -108,9 +120,10 @@ const RATE_FORMATTER = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 4,
 });
 
-export const kopecksToUsdt = (kopecks, rubPerUsdt) => {
-  if (kopecks == null || !rubPerUsdt) return null;
-  return Math.ceil(Number((Math.abs(Number(kopecks)) / rubPerUsdt).toFixed(6))) / 100;
+// 1 USDT = 1 $: сумма в USDT равна сумме в долларах
+export const kopecksToUsdt = (kopecks) => {
+  if (kopecks == null) return null;
+  return Math.abs(Number(kopecks)) / 100;
 };
 
 export const formatUsdt = (amount) => {
@@ -118,7 +131,7 @@ export const formatUsdt = (amount) => {
   return `${USDT_FORMATTER.format(amount)} USDT`;
 };
 
-export const formatRate = (rubPerUsdt) => `${RATE_FORMATTER.format(rubPerUsdt)} ₽`;
+export const formatRate = (dollarsPerUsdt) => `${RATE_FORMATTER.format(dollarsPerUsdt)} $`;
 
 export const commissionOf = (kopecks, percent) => {
   const amount = Number(kopecks) || 0;

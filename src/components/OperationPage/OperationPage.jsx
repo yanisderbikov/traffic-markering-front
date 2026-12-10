@@ -300,7 +300,7 @@ const OperationPage = ({ scope = 'earnings' }) => {
           <div className={styles.actions}>
             <p className={styles.actionText}>
               Время на оплату вышло — заявка просрочена. Если вы уже перевели деньги, напишите
-              менеджеру финансов. Иначе создайте новую заявку: курс и сумма к переводу пересчитаются.
+              менеджеру финансов. Иначе создайте новую заявку.
             </p>
             <Link to="/app/wallet" className={ui.btnPrimary}>
               Новая заявка

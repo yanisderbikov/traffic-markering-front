@@ -11,7 +11,7 @@ import ui from '../../shared/ui.module.css';
 import styles from './WalletCreditDialog.module.css';
 
 const creditUrl = (userId) => `/api/superadmin/users/${userId}/wallet-credit`;
-/** Миллиард рублей — потолок бэка за одно зачисление */
+/** Миллиард долларов (в центах) — потолок бэка за одно зачисление */
 const MAX_KOPECKS = 100_000_000_000;
 
 /** У кого есть кошелёк: заказчики, креаторы и админы (у них кабинеты обоих) */
@@ -51,7 +51,7 @@ const WalletCreditDialog = ({ user, onClose, onCredited }) => {
       return;
     }
     if (amountKopecks > MAX_KOPECKS) {
-      setAmountError('Не больше миллиарда рублей за раз');
+      setAmountError('Не больше миллиарда долларов за раз');
       return;
     }
     setBusy(true);
@@ -99,7 +99,7 @@ const WalletCreditDialog = ({ user, onClose, onCredited }) => {
           </button>
         </header>
 
-        <Field label="Сумма, ₽ *">
+        <Field label="Сумма, $ *">
           <input
             ref={amountRef}
             type="text"
