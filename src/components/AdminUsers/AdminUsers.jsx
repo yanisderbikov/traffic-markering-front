@@ -13,7 +13,6 @@ import styles from './AdminUsers.module.css';
 import WalletCreditDialog, { WALLET_ROLES } from './WalletCreditDialog';
 
 const USERS_URL = '/api/superadmin/users';
-const WALLET_CREDIT_URL = '/api/superadmin/wallet-credit';
 
 const ROLE_CHIP = {
   CUSTOMER: ui.chipOutline,
@@ -26,13 +25,8 @@ const ROLE_CHIP = {
 const SKELETON_COLUMNS = [
   { width: '12ch', lines: 3 },
   { width: '8rem' },
-  { width: '10rem', className: ui.right },
-];
-
-const CREDIT_SKELETON_COLUMNS = [
-  ...SKELETON_COLUMNS.slice(0, 2),
   { width: '8rem', className: ui.right },
-  SKELETON_COLUMNS[2],
+  { width: '10rem', className: ui.right },
 ];
 
 const emptyForm = { email: '', name: '', role: 'FINANCE_MANAGER' };
@@ -50,7 +44,6 @@ const AdminUsers = () => {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [query, setQuery] = useState('');
-  const [creditEnabled, setCreditEnabled] = useState(false);
   const [creditUser, setCreditUser] = useState(null);
 
   const loadUsers = useCallback(async () => {
@@ -68,20 +61,6 @@ const AdminUsers = () => {
   useEffect(() => {
     loadUsers();
   }, [loadUsers]);
-
-  // Ручное зачисление на кошелёк включается флагом на бэке — только на dev
-  useEffect(() => {
-    let active = true;
-    apiClient.instance
-      .get(WALLET_CREDIT_URL)
-      .then((res) => {
-        if (active) setCreditEnabled(Boolean(res.data?.enabled));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const setField = (e) => {
     const { name, value } = e.target;
@@ -232,15 +211,13 @@ const AdminUsers = () => {
                 <tr>
                   <th>Пользователь</th>
                   <th>Роль</th>
-                  {creditEnabled && <th className={ui.right}>Кошелёк</th>}
+                  <th className={ui.right}>Кошелёк</th>
                   <th className={ui.right}>Сменить роль</th>
                 </tr>
               </thead>
               <tbody aria-busy={loading || undefined}>
                 {loading && (
-                  <SkeletonTableRows
-                    columns={creditEnabled ? CREDIT_SKELETON_COLUMNS : SKELETON_COLUMNS}
-                  />
+                  <SkeletonTableRows columns={SKELETON_COLUMNS} />
                 )}
                 {visible.map((user) => {
                   const locked = user.role === 'SUPER_ADMIN';
@@ -263,21 +240,19 @@ const AdminUsers = () => {
                           {ROLE_LABELS[user.role] || user.role}
                         </span>
                       </td>
-                      {creditEnabled && (
-                        <td className={ui.right}>
-                          {WALLET_ROLES.has(user.role) ? (
-                            <button
-                              type="button"
-                              className={`${ui.btnSecondary} ${ui.btnSmall}`}
-                              onClick={() => setCreditUser(user)}
-                            >
-                              <Icon name="wallet" size={16} /> Пополнить
-                            </button>
-                          ) : (
-                            <span className={ui.faint}>Нет кошелька</span>
-                          )}
-                        </td>
-                      )}
+                      <td className={ui.right}>
+                        {WALLET_ROLES.has(user.role) ? (
+                          <button
+                            type="button"
+                            className={`${ui.btnSecondary} ${ui.btnSmall}`}
+                            onClick={() => setCreditUser(user)}
+                          >
+                            <Icon name="wallet" size={16} /> Пополнить
+                          </button>
+                        ) : (
+                          <span className={ui.faint}>Нет кошелька</span>
+                        )}
+                      </td>
                       <td className={ui.right}>
                         {locked ? (
                           <span className={ui.faint}>Не меняется</span>
