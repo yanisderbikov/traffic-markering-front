@@ -5,6 +5,7 @@ import apiClient from '../../apiClient';
 import Field from '../shared/Field/Field';
 import FieldError from '../shared/FieldError/FieldError';
 import Icon from '../shared/Icon/Icon';
+import ProofUploader from '../shared/ProofUploader/ProofUploader';
 import { errorMessage } from '../../shared/auth';
 import { formatRubInput, formatRubles, rubToKopecks } from '../../shared/money';
 import ui from '../../shared/ui.module.css';
@@ -18,15 +19,19 @@ const MAX_KOPECKS = 100_000_000_000;
 export const WALLET_ROLES = new Set(['CUSTOMER', 'CREATOR', 'ADMIN', 'SUPER_ADMIN']);
 
 /**
- * Супер-админ зачисляет деньги на кошелёк без перевода — только на dev (флаг на бэке).
- * На бэке это обычная проводка ADMIN_CREDIT: видна в истории кошелька и в «Операциях».
+ * Супер-админ зачисляет на кошелёк деньги, пришедшие напрямую, мимо заявки на пополнение.
+ * Номер транзакции обязателен (один перевод зачисляется только раз), скриншоты — по желанию, комиссии нет.
+ * На бэке это проводка ADMIN_CREDIT с переводом: видна в истории кошелька и в «Операциях».
  */
 const WalletCreditDialog = ({ user, onClose, onCredited }) => {
   const dialogRef = useRef(null);
   const amountRef = useRef(null);
   const [amountRub, setAmountRub] = useState('');
+  const [txId, setTxId] = useState('');
+  const [proofs, setProofs] = useState([]);
   const [comment, setComment] = useState('');
   const [amountError, setAmountError] = useState('');
+  const [txIdError, setTxIdError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -46,19 +51,26 @@ const WalletCreditDialog = ({ user, onClose, onCredited }) => {
   const submit = async (event) => {
     event.preventDefault();
     const amountKopecks = rubToKopecks(amountRub);
+    let invalid = false;
     if (!amountKopecks || amountKopecks <= 0) {
       setAmountError('Укажите сумму больше нуля');
-      return;
-    }
-    if (amountKopecks > MAX_KOPECKS) {
+      invalid = true;
+    } else if (amountKopecks > MAX_KOPECKS) {
       setAmountError('Не больше миллиарда долларов за раз');
-      return;
+      invalid = true;
     }
+    if (!txId.trim()) {
+      setTxIdError('Укажите номер транзакции перевода');
+      invalid = true;
+    }
+    if (invalid) return;
     setBusy(true);
     setError('');
     try {
       const res = await apiClient.instance.post(creditUrl(user.id), {
         amountKopecks,
+        txId: txId.trim(),
+        proofKeys: proofs.length ? proofs.map((proof) => proof.key) : undefined,
         comment: comment.trim() || undefined,
       });
       const transaction = res.data?.transaction;
@@ -120,6 +132,39 @@ const WalletCreditDialog = ({ user, onClose, onCredited }) => {
 
         <div className={styles.gap} />
 
+        <Field label="Номер транзакции *">
+          <input
+            type="text"
+            value={txId}
+            onChange={(e) => {
+              setTxId(e.target.value);
+              setTxIdError('');
+              setError('');
+            }}
+            className={ui.input}
+            aria-invalid={txIdError ? 'true' : undefined}
+            maxLength={255}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={busy}
+          />
+          <FieldError>{txIdError}</FieldError>
+          <span className={ui.hint}>
+            Хеш перевода USDT или номер платёжки. Один и тот же перевод дважды не зачислить.
+          </span>
+        </Field>
+
+        <div className={styles.gap} />
+
+        <ProofUploader
+          proofs={proofs}
+          onChange={setProofs}
+          disabled={busy}
+          label="Скриншоты или PDF перевода"
+        />
+
+        <div className={styles.gap} />
+
         <Field label="Комментарий">
           <input
             type="text"
@@ -127,19 +172,20 @@ const WalletCreditDialog = ({ user, onClose, onCredited }) => {
             onChange={(e) => setComment(e.target.value)}
             className={ui.input}
             maxLength={500}
-            placeholder="Зачислено администратором"
+            placeholder="Например, оплата по счёту №12"
             autoComplete="off"
             disabled={busy}
           />
         </Field>
 
         <p className={`${ui.hint} ${styles.note}`}>
-          Деньги появятся на балансе сразу, без перевода и проверки финансиста. Это обычная операция
-          «начисление администратором» — её видно в истории кошелька и во{' '}
+          Для денег, которые пришли напрямую, мимо заявки на пополнение. Сумма ляжет на баланс сразу
+          и целиком — комиссия не берётся. Операция «начисление администратором» с номером транзакции
+          и файлами видна в истории кошелька и во{' '}
           <Link to="/app/finance/operations" className={ui.linkAccent}>
             всех операциях
           </Link>
-          . Работает только на тестовом окружении.
+          .
         </p>
         {error && <p className={`${ui.errorText} ${styles.note}`}>{error}</p>}
 
