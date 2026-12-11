@@ -10,6 +10,7 @@ import { CAMPAIGN_CHIP, campaignStatusLabel } from './CampaignOverview';
 import { STEP_FIELDS } from './CampaignSections';
 import { FORM_STEPS } from './campaignForm';
 import useCampaignForm from './useCampaignForm';
+import { waitsForBudget } from '../AppHome/homeStats';
 import ui from '../../shared/ui.module.css';
 import styles from './CampaignEditor.module.css';
 
@@ -28,7 +29,13 @@ const CampaignEditForm = ({ campaign: initialCampaign }) => {
     e.preventDefault();
     const saved = await editor.save({ requireFilled: status !== 'DRAFT', status });
     if (!saved) return;
-    toast.success('Кампания сохранена');
+    toast.success(
+      waitsForBudget(saved)
+        ? 'Кампания сохранена и стоит на паузе без бюджета — запустится, как только он появится'
+        : saved.status === 'ACTIVE' && waitsForBudget(campaign)
+          ? 'Бюджет выделен — кампания запущена'
+          : 'Кампания сохранена'
+    );
     navigate(back);
   };
 

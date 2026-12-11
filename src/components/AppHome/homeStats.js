@@ -44,6 +44,12 @@ export const campaignStats = (rows) => {
 export const exhaustedCampaigns = (rows) =>
   countBy(asList(rows), (row) => row.status === 'ACTIVE' && (row.remainingKopecks ?? 0) <= 0);
 
+/** На паузе только потому, что бюджет нулевой: выделят бюджет — кампания запустится сама. */
+export const waitsForBudget = (campaign) =>
+  campaign?.status === 'PAUSED' && !(Number(campaign.budgetKopecks) > 0);
+
+export const campaignsWaitingForBudget = (rows) => countBy(asList(rows), waitsForBudget);
+
 // ---- Кошелёк заказчика (myWalletOperations) ----
 
 /**

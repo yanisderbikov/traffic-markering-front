@@ -12,7 +12,7 @@ import { inviteLink, partnerEffectivePercent } from '../../shared/referral';
 import ui from '../../shared/ui.module.css';
 import styles from './Referral.module.css';
 
-const EXAMPLE_TOP_UP_KOPECKS = 4_000_000;
+const EXAMPLE_TOP_UP_KOPECKS = 50_000;
 
 const copy = async (value) => {
   try {

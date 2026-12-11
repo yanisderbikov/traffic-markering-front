@@ -11,6 +11,7 @@ import { PLATFORM_LABELS } from '../../shared/dictionaries';
 import { VIDEO_PLATFORMS } from '../../shared/video';
 import { pluralize } from '../../shared/requirements';
 import FitRubles from '../shared/FitRubles/FitRubles';
+import RatingTeaser from '../CreatorRating/RatingTeaser';
 import ui from '../../shared/ui.module.css';
 import styles from './Board.module.css';
 
@@ -199,6 +200,9 @@ const Board = ({ embedded = false }) => {
           </span>
         </div>
       </div>
+
+      {/* Рейтинг закрыт для гостей: на публичной доске его не показываем */}
+      {embedded && <RatingTeaser />}
 
       {isCreator && (
         <div className={styles.scopes} role="tablist" aria-label="Офферы">

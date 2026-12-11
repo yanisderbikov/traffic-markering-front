@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import apiClient from '../../apiClient';
 import FieldError from '../shared/FieldError/FieldError';
+import ManagerLink from '../shared/ManagerLink/ManagerLink';
 import UsdtQuote from '../shared/UsdtQuote/UsdtQuote';
 import CommissionSummary, { totalWithCommission } from '../shared/CommissionSummary/CommissionSummary';
 import OperationRows from '../shared/OperationRows/OperationRows';
@@ -88,7 +89,7 @@ const CreatorEarnings = () => {
     const nextErrors = {
       amountRub:
         amountKopecks == null || amountKopecks <= 0
-          ? 'Сумма в рублях, больше нуля'
+          ? 'Сумма в долларах, больше нуля'
           : amountKopecks > max
             ? `Доступно только ${formatRubles(max)}`
             : '',
@@ -207,7 +208,7 @@ const CreatorEarnings = () => {
             <div className={styles.formGrid}>
               <div className={styles.field}>
                 <label className={ui.label} htmlFor="payout-amount">
-                  Сумма, ₽
+                  Сумма, $
                 </label>
                 <input
                   id="payout-amount"
@@ -235,7 +236,7 @@ const CreatorEarnings = () => {
                     />
                     <UsdtQuote
                       kopecks={totalWithCommission(payoutKopecks, commissionPercent, 'deducted')}
-                      label="Получите примерно"
+                      label="Получите"
                       className={styles.quote}
                     />
                   </>
@@ -328,7 +329,8 @@ const CreatorEarnings = () => {
         <section className={ui.card}>
           <p className={styles.infoTitle}>Вывод средств</p>
           <p className={styles.infoText}>
-            Вывод в USDT на кошелёк TRON (TRC-20). Заявку проводит менеджер финансов, после перевода
+            Вывод в USDT на кошелёк TRON (TRC-20). Заявку проводит{' '}
+            <ManagerLink>менеджер финансов</ManagerLink>, после перевода
             вы подтверждаете получение в истории операций.
             {commissionPercent > 0 &&
               ` Платформа удерживает комиссию ${formatPercent(commissionPercent)} из суммы вывода.`}

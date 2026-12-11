@@ -8,8 +8,10 @@ import ui from '../../shared/ui.module.css';
 import styles from './CampaignEditor.module.css';
 
 const CampaignPreview = ({ editor, hideOnMobile = false }) => {
-  const { form } = editor;
-  const customerName = apiClient.getJwtMetadata()?.name || '';
+  const { form, campaign } = editor;
+  // Как на доске: компания владельца, иначе его имя — админ правит чужие кампании, и его имя тут ни при чём
+  const customerName =
+    campaign?.customerCompany || campaign?.customerName || apiClient.getJwtMetadata()?.name || '';
   const rateKopecks = rubToKopecks(form.rateRub) || 0;
   // «Ссылка и промокод»: на доске креаторы видят ставку со всеми надбавками
   const bonusKopecks =
@@ -46,7 +48,7 @@ const CampaignPreview = ({ editor, hideOnMobile = false }) => {
         <p className={styles.previewRate}>
           {rateKopecks > 0
             ? `${bonusKopecks > 0 || form.contentRates.length > 1 ? 'до ' : ''}${formatRubles(rateKopecks + bonusKopecks)}`
-            : '— ₽'}{' '}
+            : '— $'}{' '}
           <span className={styles.previewRateUnit}>/ 1 000</span>
         </p>
         <div className={ui.divider} />
