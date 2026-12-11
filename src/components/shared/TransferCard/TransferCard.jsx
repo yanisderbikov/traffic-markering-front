@@ -33,12 +33,14 @@ const copy = async (value, done) => {
 
 const SENT_LABEL = {
   TOP_UP: 'Оплачена',
+  ADMIN_CREDIT: 'Перевод получен',
   WITHDRAWAL: 'Отправлена',
   PAYOUT: 'Отправлена',
 };
 
 const CONFIRMED_LABEL = {
   TOP_UP: 'Зачислена',
+  ADMIN_CREDIT: 'Зачислена',
 };
 
 const ACTOR_LABEL = {
