@@ -776,6 +776,13 @@ export interface ApplicationDTO {
   moderatedByName?: string;
   /** Причина отказа; есть только у REJECTED */
   rejectionReason?: string;
+  /**
+   * На сколько процентов снижена выплата (1–99), иначе null
+   * @format int32
+   */
+  payoutReductionPercent?: number;
+  /** Причина снижения для креатора */
+  payoutReductionReason?: string;
   /** Как платит объявление: CONTINUOUS или SNAPSHOT («ссылка и промокод») */
   paymentModel?: string;
   /** Условия и состояние работы «ссылка и промокод»: ставки, снимок при подаче, материалы, надбавки */
@@ -937,6 +944,16 @@ export interface PlacementProofRequestDTO {
   proofUrl?: string;
 }
 
+/** Внутренняя памятка по проверке роликов объявления */
+export interface ModerationMemoDTO {
+  /**
+   * Краткие правила для менеджера. Пустая строка или null очищает памятку
+   * @minLength 0
+   * @maxLength 500
+   */
+  memo: string;
+}
+
 /** Заявка заказчика на пополнение: сколько он собирается перевести */
 export interface TopUpCreateRequestDTO {
   /**
@@ -1090,6 +1107,62 @@ export interface TopUpPaidRequestDTO {
    * @minItems 0
    */
   proofKeys: string[];
+}
+
+/** Проверка отправки и приёмки видео без создания оплачиваемого отклика */
+export interface ModerationTrialRequest {
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  moderatorUsername: string;
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  videoUrl: string;
+  /**
+   * Без оффера используем тестовую ставку 1 $ за 1 000 просмотров
+   * @format uuid
+   */
+  campaignId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  contentTopic?: string;
+  /**
+   * Не задано — попытаться получить просмотры с площадки
+   * @format int64
+   * @min 0
+   * @max 10000000000
+   */
+  views?: number;
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  statsRecordingKey?: string;
+}
+
+/** Статус тестовой заявки. Все суммы расчётные, деньги не перемещаются */
+export interface ModerationTrialDTO {
+  /** @format int64 */
+  id?: number;
+  publicId?: string;
+  moderatorUsername?: string;
+  campaignTitle?: string;
+  videoUrl?: string;
+  /** @format int64 */
+  views?: number;
+  /** @format int64 */
+  payoutKopecks?: number;
+  status?: string;
+  /** @format int32 */
+  payoutReductionPercent?: number;
+  reason?: string;
+  /** @format date-time */
+  createdAt?: string;
 }
 
 export interface StudioPresignRequestDTO {
@@ -2211,8 +2284,13 @@ export interface ModerationDecisionDTO {
   moderatorLabel?: string;
   /** APPROVED или REJECTED */
   decision?: string;
-  /** Причина отказа */
+  /** Причина отказа или снижения выплаты */
   reason?: string;
+  /**
+   * Процент снижения при одобрении
+   * @format int32
+   */
+  payoutReductionPercent?: number;
   /**
    * Когда заявка пришла менеджеру
    * @format date-time
@@ -2689,6 +2767,19 @@ export interface CurrentUserDTO {
   email?: string;
   /** true — войти можно только через Telegram */
   telegramOnly?: boolean;
+}
+
+/** Доступ к тестовой подаче и подключённые получатели без данных рабочих заявок */
+export interface ModerationTrialOptions {
+  allowed?: boolean;
+  botEnabled?: boolean;
+  botUsername?: string;
+  moderators?: Recipient[];
+}
+
+export interface Recipient {
+  username?: string;
+  busy?: boolean;
 }
 
 import type {
@@ -3195,6 +3286,46 @@ export class Api<
       }),
 
     /**
+     * No description
+     *
+     * @tags AdminModeration
+     * @name Memo
+     * @summary Памятка для модераторов по объявлению
+     * @request GET:/api/admin/moderation/campaigns/{id}/memo
+     * @secure
+     */
+    memo: (id: string, params: RequestParams = {}) =>
+      this.request<ModerationMemoDTO, any>({
+        path: `/api/admin/moderation/campaigns/${id}/memo`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AdminModeration
+     * @name UpdateMemo
+     * @summary Задать или очистить памятку без изменения публичного описания
+     * @request PUT:/api/admin/moderation/campaigns/{id}/memo
+     * @secure
+     */
+    updateMemo: (
+      id: string,
+      data: ModerationMemoDTO,
+      params: RequestParams = {},
+    ) =>
+      this.request<ModerationMemoDTO, any>({
+        path: `/api/admin/moderation/campaigns/${id}/memo`,
+        method: "PUT",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
      * @description Заказчик сам заводит пополнение на сумму в центах и получает адрес TRON платформы, куда перевести USDT. Баланс не меняется, пока финансист не подтвердит поступление. 503 — адрес для пополнения не настроен
      *
      * @tags Wallet
@@ -3284,6 +3415,42 @@ export class Api<
         path: `/api/tech/earnings/credit`,
         method: "POST",
         secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags SuperAdminModerators
+     * @name ListTrials
+     * @summary Последние тестовые заявки текущего пользователя
+     * @request GET:/api/superadmin/moderation/tests
+     * @secure
+     */
+    listTrials: (params: RequestParams = {}) =>
+      this.request<ModerationTrialDTO[], any>({
+        path: `/api/superadmin/moderation/tests`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags SuperAdminModerators
+     * @name SubmitTrial
+     * @summary Отправить тестовый ролик выбранному менеджеру без начислений
+     * @request POST:/api/superadmin/moderation/tests
+     * @secure
+     */
+    submitTrial: (data: ModerationTrialRequest, params: RequestParams = {}) =>
+      this.request<ModerationTrialDTO, any>({
+        path: `/api/superadmin/moderation/tests`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         ...params,
       }),
 
@@ -5101,6 +5268,23 @@ export class Api<
       }),
 
     /**
+     * No description
+     *
+     * @tags AdminModeration
+     * @name TrialOptions
+     * @summary Доступ к тестовой подаче и получатели в Telegram
+     * @request GET:/api/admin/moderation/trial-options
+     * @secure
+     */
+    trialOptions: (params: RequestParams = {}) =>
+      this.request<ModerationTrialOptions, any>({
+        path: `/api/admin/moderation/trial-options`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
      * @description Отклики с приложенным роликом, по которым ещё нет решения. Старые сверху
      *
      * @tags AdminModeration
@@ -5170,6 +5354,23 @@ export class Api<
       this.request<FraudApplicationDTO, any>({
         path: `/api/admin/fraud/applications/${id}`,
         method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags SuperAdminModerators
+     * @name CancelTrial
+     * @summary Отозвать свою активную тестовую заявку
+     * @request DELETE:/api/superadmin/moderation/tests/{id}
+     * @secure
+     */
+    cancelTrial: (id: number, params: RequestParams = {}) =>
+      this.request<void, any>({
+        path: `/api/superadmin/moderation/tests/${id}`,
+        method: "DELETE",
         secure: true,
         ...params,
       }),
