@@ -433,19 +433,6 @@ const CampaignOverview = ({ campaign, onReload }) => {
                           {timestamp(application.moderatedAt) ? `, ${formatDate(application.moderatedAt)}` : ''}
                         </p>
                       )}
-                      {application.campaignViewRegion && application.campaignViewRegion !== 'WORLD' && (
-                        <p className={styles.appMeta}>
-                          {application.viewsGeographyKnown === false ? (
-                            <span className={ui.hintWarn}>
-                              География недоступна: просмотры в расчёт не идут
-                            </span>
-                          ) : (
-                            <>
-                              Просмотры к оплате: <b>{formatViews(application.payableViews)}</b>
-                            </>
-                          )}
-                        </p>
-                      )}
                       {application.placement && (
                         <PlacementReview
                           application={application}

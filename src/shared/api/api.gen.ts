@@ -350,7 +350,7 @@ export interface CampaignCreateUpdateRequestDTO {
    */
   platforms?: ("TELEGRAM" | "INSTAGRAM" | "TIKTOK" | "YOUTUBE_SHORTS")[];
   /**
-   * Регион, просмотры из которого оплачиваются: CIS (СНГ), WORLD (весь мир); null — весь мир
+   * На какую аудиторию рассчитан оффер: CIS (СНГ), WORLD (весь мир); null — весь мир. Ориентир для креаторов: при подаче и в расчёте не проверяется, оплачиваются все просмотры
    * @example "CIS"
    */
   viewRegion?: "CIS" | "WORLD";
@@ -552,10 +552,10 @@ export interface CampaignDTO {
   statusDescription?: string;
   /** Площадки, с которых принимаются ролики: INSTAGRAM, TIKTOK, YOUTUBE_SHORTS */
   platforms?: string[];
-  /** Регион, просмотры из которого оплачиваются: CIS, WORLD */
+  /** На какую аудиторию рассчитан оффер: CIS, WORLD; на оплату не влияет */
   viewRegion?: string;
   /**
-   * Человекочитаемый регион просмотров
+   * Человекочитаемый регион аудитории
    * @example "СНГ"
    */
   viewRegionDescription?: string;
@@ -707,13 +707,6 @@ export interface ApplicationDTO {
   ratePerThousandKopecks?: number;
   /** Тематика ролика, выбранная при подаче; null — объявление без ставок по тематикам */
   contentTopic?: string;
-  /** Регион просмотров объявления: CIS, WORLD */
-  campaignViewRegion?: string;
-  /**
-   * Человекочитаемый регион
-   * @example "СНГ"
-   */
-  campaignViewRegionDescription?: string;
   /** @format int64 */
   creatorId?: number;
   creatorName?: string;
@@ -742,13 +735,6 @@ export interface ApplicationDTO {
    * @format int64
    */
   views?: number;
-  /**
-   * Просмотры, которые идут в расчёт выплаты: для «весь мир» — все, иначе только из региона; 0, если география неизвестна
-   * @format int64
-   */
-  payableViews?: number;
-  /** Известна ли география просмотров (для «весь мир» всегда true) */
-  viewsGeographyKnown?: boolean;
   /**
    * Начислено креатору, в центах
    * @format int64
@@ -1291,8 +1277,6 @@ export interface SocialAccountDTO {
   connectedAt?: string;
   /** До какого момента живёт токен, ISO-8601 */
   tokenExpiresAt?: string;
-  /** Отдаёт ли привязанный аккаунт географию просмотров (YouTube с доступом к аналитике); для других площадок false */
-  reportsViewGeography?: boolean;
   /**
    * Как привязан: OAUTH — вход на площадке, SCRAPE — код в описании профиля
    * @example "SCRAPE"
@@ -1832,13 +1816,6 @@ export interface SnapshotQuoteDTO {
    * @format int64
    */
   views?: number;
-  /**
-   * Просмотры из региона объявления
-   * @format int64
-   */
-  payableViews?: number;
-  /** Известна ли география (для «весь мир» всегда true) */
-  geographyKnown?: boolean;
   /**
    * Оплачиваемые просмотры: после потолка новичка, округлены вниз до сотен
    * @format int64
@@ -2479,10 +2456,10 @@ export interface CampaignBoardDTO {
   remainingKopecks?: number;
   /** Площадки, с которых принимаются ролики: INSTAGRAM, TIKTOK, YOUTUBE_SHORTS */
   platforms?: string[];
-  /** Регион, просмотры из которого оплачиваются: CIS, WORLD */
+  /** На какую аудиторию рассчитан оффер: CIS, WORLD; на оплату не влияет */
   viewRegion?: string;
   /**
-   * Человекочитаемый регион просмотров
+   * Человекочитаемый регион аудитории
    * @example "СНГ"
    */
   viewRegionDescription?: string;

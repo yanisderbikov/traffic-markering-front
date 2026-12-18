@@ -10,12 +10,7 @@ import { formatRubles } from '../../shared/money';
 import { CAMPAIGN_STATUS_LABELS, PLATFORM_LABELS } from '../../shared/dictionaries';
 import { formatDay, periodState } from '../../shared/dates';
 import { campaignRequirements } from '../../shared/requirements';
-import {
-  DEFAULT_VIEW_REGION,
-  isWorldRegion,
-  viewRegionHint,
-  viewRegionLabel,
-} from '../../shared/viewRegion';
+import { isWorldRegion, viewRegionHint } from '../../shared/viewRegion';
 import { detectPlatform } from '../../shared/video';
 import { isSnapshot, rateRange, workRates } from '../../shared/placement';
 import { campaignRateLabel, hasContentRates } from '../../shared/contentRates';
@@ -463,12 +458,6 @@ const ApplyPage = () => {
                     <span className={ui.kvValue}>{row.value}</span>
                   </div>
                 ))}
-                <div className={ui.kv}>
-                  <span className={ui.kvKey}>Просмотры</span>
-                  <span className={ui.kvValue}>
-                    {viewRegionLabel(campaign.viewRegion || DEFAULT_VIEW_REGION)}
-                  </span>
-                </div>
                 <p className={worldRegion ? styles.regionNote : styles.regionNoteAccent}>
                   {regionHint}
                 </p>

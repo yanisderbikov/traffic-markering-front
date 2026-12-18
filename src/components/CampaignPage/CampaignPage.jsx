@@ -235,7 +235,7 @@ const CampaignPage = () => {
       title: 'Подать работу, когда ролик наберёт просмотры',
       text: `Нажмите «Рассчитать»: просмотры зафиксируются на момент подачи, рост после неё работу не меняет. ${
         retentionDays ? `Держите ссылку и закреп ${retentionDays} дн. после подачи — тогда засчитаются надбавки.` : ''
-      } ${viewRegionHint(region)}.`,
+      }`.trim(),
     },
   ];
 
@@ -258,7 +258,7 @@ const CampaignPage = () => {
     },
     {
       title: 'Дождаться проверки',
-      text: `Для оплаты учитываются просмотры на момент подачи заявки. ${viewRegionHint(region).replace(/^./, (c) => c.toUpperCase())}.`,
+      text: 'Для оплаты учитываются просмотры на момент подачи заявки.',
     },
   ];
 
@@ -354,7 +354,7 @@ const CampaignPage = () => {
         {campaign.maxPaidViews > 0 && <div>Лимит за ролик<strong>{formatViews(campaign.maxPaidViews)} просм.</strong></div>}
         {campaign.minVideoSeconds > 0 && <div>Длина ролика<strong>от {formatSeconds(campaign.minVideoSeconds)}</strong></div>}
       </div>
-      {region === 'CIS' && <p className={styles.region}><b>Регион оплаты — {viewRegionLabel(region)}.</b></p>}
+      {region === 'CIS' && <p className={styles.region}><b>Регион просмотров — {viewRegionLabel(region)}.</b> {viewRegionHint(region)}</p>}
       <div className={styles.columns}>
         <section className={ui.card}>
           <div className={ui.chips}>
