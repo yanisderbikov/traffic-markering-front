@@ -1,3 +1,4 @@
+import { cleanRules } from '../../shared/creatorRules.mjs';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -11,6 +12,7 @@ import { pluralize } from '../../shared/requirements';
 import { PLATFORM_LABELS } from '../../shared/dictionaries';
 import CampaignPreview from './CampaignPreview';
 import CampaignTransfer, { canTransferCampaigns } from './CampaignTransfer';
+import CampaignMemo from '../AdminModeration/CampaignMemo';
 import { waitsForBudget } from '../AppHome/homeStats';
 import { RequiredNote, STEP_FIELDS } from './CampaignSections';
 import {
@@ -41,10 +43,12 @@ const moneyOrDash = (value) => {
 const reviewRows = (form, topic) => ({
   brief: [
     ['Название', orDash(form.title.trim())],
+    ['Организация', form.organizationName.trim() || 'Из профиля заказчика'],
     form.contentRates.length > 0
       ? ['Тематики', form.contentRates.map((rate) => rate.name.trim()).join(', ')]
       : ['Тематика', orDash(topic?.description)],
     ['Описание', form.description.trim() ? 'заполнено' : '—'],
+    ['Правила оффера', String(cleanRules(form.creatorRules).length)],
     ['Обложка', form.photoKey ? 'загружена' : '—'],
     [
       'Материалы',
@@ -275,6 +279,7 @@ const CampaignWizard = ({ campaign: initialCampaign, onLaunched, onTransferred }
           </p>
         </div>
         <div className={ui.pageHeadActions}>
+          <CampaignMemo campaignId={editor.campaign.id} title={editor.form.title} disabled={busy} />
           <CampaignTransfer
             campaign={editor.campaign}
             beforeOpen={async () => Boolean(await editor.save({ fields: current.fields }))}

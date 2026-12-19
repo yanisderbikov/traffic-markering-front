@@ -1,3 +1,5 @@
+import { ORGANIZATION_NAME_LIMIT, organizationValue } from '../../shared/campaignOrganization.mjs';
+import { cleanRules, ruleError, sameRules } from '../../shared/creatorRules.mjs';
 import { DEFAULT_VIEW_REGION, VIEW_REGIONS } from '../../shared/viewRegion';
 import {
   formatIntInput,
@@ -16,7 +18,9 @@ export const MATERIALS_MAX = 10;
 
 export const emptyForm = {
   title: '',
+  organizationName: '',
   description: '',
+  creatorRules: [],
   photoKey: '',
   topic: '',
   rateRub: '',
@@ -66,7 +70,7 @@ export const CAMPAIGN_STEPS = [
     id: 'brief',
     title: 'Бриф',
     heading: 'Расскажите о задаче',
-    fields: ['title', 'topic', 'contentRates', 'description', 'photoKey', 'materials'],
+    fields: ['title', 'organizationName', 'topic', 'contentRates', 'description', 'creatorRules', 'photoKey', 'materials'],
   },
   {
     id: 'terms',
@@ -149,6 +153,8 @@ const REQUIRED = {
 const CONDITIONAL = new Set(['promoUrl', 'promoCode']);
 
 const OPTIONAL_LABELS = {
+  organizationName: 'название организации',
+  creatorRules: 'правила для креаторов',
   materials: 'материалы',
   startsOn: 'начало приёма',
   endsOn: 'окончание приёма',
@@ -183,6 +189,12 @@ const positiveOrEmpty = (value, message) => (value != null && value <= 0 ? messa
 
 const formatError = (form, field, { budgetError }) => {
   switch (field) {
+    case 'organizationName':
+      return organizationValue(form.organizationName).length > ORGANIZATION_NAME_LIMIT
+        ? `Сократите название организации до ${ORGANIZATION_NAME_LIMIT} символов`
+        : null;
+    case 'creatorRules':
+      return ruleError(form.creatorRules);
     case 'rateRub':
       return positiveOrEmpty(rubToKopecks(form.rateRub), 'Ставка должна быть больше нуля');
     case 'contentRates':
@@ -355,7 +367,9 @@ const materialToRequest = (material) =>
 
 export const formFromCampaign = (campaign) => ({
   title: campaign.title || '',
+  organizationName: campaign.organizationName || '',
   description: campaign.description || '',
+  creatorRules: cleanRules(campaign.creatorRules),
   photoKey: campaign.photoKey || '',
   topic: campaign.topic || '',
   rateRub: kopecksToInput(campaign.ratePerThousandKopecks),
@@ -389,7 +403,9 @@ export const formFromCampaign = (campaign) => ({
 
 export const formToRequest = (form) => ({
   title: form.title.trim() || null,
+  organizationName: organizationValue(form.organizationName),
   description: form.description.trim() || null,
+  creatorRules: cleanRules(form.creatorRules),
   photoKey: form.photoKey || null,
   topic: form.topic || null,
   ratePerThousandKopecks: rubToKopecks(form.rateRub),
@@ -431,10 +447,11 @@ const CONTENT_FIELDS = FORM_FIELDS.filter(
 
 export const isBlankDraft = (campaign) => {
   const form = formFromCampaign(campaign);
-  return CONTENT_FIELDS.every((field) => sameValue(form[field], emptyForm[field]));
+  return CONTENT_FIELDS.every((field) => sameValue(form[field], emptyForm[field], field));
 };
 
-export const sameValue = (a, b) => {
+export const sameValue = (a, b, field) => {
+  if (field === 'creatorRules') return sameRules(a, b);
   if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
   if (a.length !== b.length) return false;
   return a.every((item, index) =>

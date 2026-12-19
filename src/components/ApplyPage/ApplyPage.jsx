@@ -1,3 +1,5 @@
+import { campaignOrganization } from '../../shared/campaignOrganization.mjs';
+import CreatorRules, { isRuleFact, RulesButton } from '../shared/CreatorRules/CreatorRules';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -236,8 +238,8 @@ const ApplyPage = () => {
 
   const period = campaign ? periodState(campaign.startsAt, campaign.endsAt) : 'current';
   const inactive = campaign ? campaign.status !== 'ACTIVE' || period !== 'current' : false;
-  const requirements = campaignRequirements(campaign);
-  const customer = campaign?.customerCompany || campaign?.customerName || 'Заказчик';
+  const requirements = campaignRequirements(campaign).filter((fact) => !isRuleFact(fact));
+  const customer = campaignOrganization(campaign) || 'Заказчик';
   const campaignPath = `/campaigns/${publicId}`;
 
   const renderInactiveNotice = () => {
@@ -275,13 +277,14 @@ const ApplyPage = () => {
             <div className={ui.pageHeadMain}>
               <span className={ui.eyebrow}>Креатор</span>
               <h1 className={ui.title}>{isSnapshot(campaign) ? 'Работа по офферу' : 'Ролик по офферу'}</h1>
-              <p className={ui.subtitle}>
+              <p className={`${ui.subtitle} ${styles.offerName}`}>
                 {campaign.title} · {customer}
               </p>
             </div>
           </header>
 
           {inactive && <p className={styles.notice}>{renderInactiveNotice()}</p>}
+          <div className={styles.rulesMobile}><RulesButton campaign={campaign} /></div>
 
           <div className={styles.columns}>
             {isSnapshot(campaign) ? (
@@ -411,6 +414,7 @@ const ApplyPage = () => {
             </SubmitConfirmDialog>
 
             <aside className={styles.aside}>
+              <div className={styles.rulesDesktop}><CreatorRules campaign={campaign} compact /></div>
               <section className={ui.card}>
                 <span className={ui.eyebrow}>Ставка за результат</span>
                 <p className={styles.rate}>
