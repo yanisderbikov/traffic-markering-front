@@ -2,7 +2,9 @@ import React from 'react';
 import toast from 'react-hot-toast';
 import { formatRubles, signedRubles } from '../../../shared/money';
 import { WALLET_TRANSACTION_LABELS, formatDate } from '../../../shared/dictionaries';
-import { MoneyFlow, StatusBadge } from '../OperationRows/OperationRows';
+import { networkTitle, payoutFee } from '../../../shared/payout.mjs';
+import { isClaimed, netPayout, payoutAddress, payoutDate } from '../../../shared/payoutQueue.mjs';
+import { MoneyFlow, PayoutDeadline, StatusBadge } from '../OperationRows/OperationRows';
 import Icon from '../Icon/Icon';
 import Skeleton from '../Skeleton/Skeleton';
 import styles from './TransferCard.module.css';
@@ -61,16 +63,24 @@ const OWNER_LABEL = {
   WITHDRAWAL: 'Рекламодатель',
 };
 
-const TransferCard = ({ detail, showOwner = false, children }) => {
+const TransferCard = ({ detail, showOwner = false, showPayoutAddress = false, children }) => {
   const transaction = detail?.transaction;
   const transfer = detail?.transfer;
   if (!transaction) return null;
 
   const isPayout = transaction.type === 'PAYOUT';
+  const trial = isPayout && transfer?.trial === true;
+  const pending = isPayout && transaction.status === 'PENDING';
+  const address = isPayout ? payoutAddress(transfer) : transfer?.tronAddress;
+  const destination = isPayout
+    ? { kind: 'USDT', label: networkTitle(transfer?.network) }
+    : transaction.destination;
   const isTopUp = transaction.type === 'TOP_UP';
   const showBalanceAfter = !isTopUp || SETTLED_STATUSES.includes(transaction.status);
   const timeline = [
-    { label: 'Создана', at: transaction.createdAt },
+    isPayout && transfer?.approvedAt && { label: 'Первое одобрение', at: transfer.approvedAt },
+    { label: isPayout ? 'Заявка подана' : 'Создана', at: transaction.createdAt },
+    isPayout && transfer?.claimedAt && { label: 'Взята в работу', at: transfer.claimedAt },
     transfer?.sentAt && { label: SENT_LABEL[transaction.type] || 'Отправлена', at: transfer.sentAt },
     transfer?.confirmedAt && {
       label: CONFIRMED_LABEL[transaction.type] || 'Подтверждена',
@@ -88,14 +98,14 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
       <div className={styles.head}>
         <div className={styles.headMain}>
           <span className={styles.type}>
-            {WALLET_TRANSACTION_LABELS[transaction.type] ||
+            {trial ? 'Тестовая выплата' : WALLET_TRANSACTION_LABELS[transaction.type] ||
               transaction.typeDescription ||
               transaction.type}
           </span>
           <span
             className={`${styles.amount} ${transaction.amountKopecks > 0 ? styles.amountIn : ''}`}
           >
-            {signedRubles(transaction.amountKopecks)}
+            {isPayout ? payoutFee(netPayout(transfer)) : signedRubles(transaction.amountKopecks)}
           </span>
         </div>
         <StatusBadge
@@ -108,9 +118,33 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
       <dl className={styles.facts}>
         <dt>Откуда и куда</dt>
         <dd>
-          <MoneyFlow source={transaction.source} destination={transaction.destination} />
+          <MoneyFlow source={transaction.source} destination={destination} />
         </dd>
-        {transfer?.commissionKopecks > 0 && (
+        {isPayout && transfer && (
+          <>
+            <dt>Сумма заявки</dt>
+            <dd>{formatRubles(transaction.amountKopecks == null ? null : Math.abs(transaction.amountKopecks))}</dd>
+            <dt>Комиссия платформы</dt>
+            <dd>{formatRubles(transfer.commissionKopecks)}</dd>
+            <dt>Комиссия за вывод</dt>
+            <dd>{payoutFee(transfer.networkFeeKopecks)}</dd>
+            <dt>Сумма перевода</dt>
+            <dd>{payoutFee(netPayout(transfer))} · {networkTitle(transfer.network)}</dd>
+          </>
+        )}
+        {pending && (
+          <>
+            <dt>Срок выплаты</dt>
+            <dd><PayoutDeadline transaction={transaction} dueAt={transfer?.dueAt} labelled /></dd>
+          </>
+        )}
+        {showOwner && pending && isClaimed(transfer) && (
+          <>
+            <dt>Ответственный</dt>
+            <dd>{transfer.claimedByName || 'Финансист'}</dd>
+          </>
+        )}
+        {!isPayout && transfer?.commissionKopecks > 0 && (
           <>
             <dt>Комиссия платформы</dt>
             <dd>{formatRubles(transfer.commissionKopecks)}</dd>
@@ -121,7 +155,7 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
             </dd>
           </>
         )}
-        {transaction.ownerName && (
+        {transaction.ownerName && !(isPayout && showOwner && transfer?.ownerName) && (
           <>
             <dt>Кошелёк</dt>
             <dd>{transaction.ownerName}</dd>
@@ -142,15 +176,15 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
             <dd>{transaction.campaignTitle}</dd>
           </>
         )}
-        {transfer?.tronAddress && (
+        {!trial && address && (!pending || !showOwner || showPayoutAddress) && (
           <>
-            <dt>{isTopUp ? 'Адрес для оплаты' : 'Кошелёк TRON'}</dt>
+            <dt>{isPayout ? 'Адрес получателя' : isTopUp ? 'Адрес для оплаты' : 'Кошелёк TRON'}</dt>
             <dd className={styles.addressRow}>
-              <code className={styles.address}>{transfer.tronAddress}</code>
+              <code className={styles.address}>{address}</code>
               <button
                 type="button"
                 className={styles.copyBtn}
-                onClick={() => copy(transfer.tronAddress, 'Адрес скопирован')}
+                onClick={() => copy(address, 'Адрес скопирован')}
               >
                 <Icon name="copy" size={14} />
                 Копировать
@@ -164,7 +198,7 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
             <dd>{formatDate(transfer.expiresAt)}</dd>
           </>
         )}
-        {transfer?.txId && (
+        {!trial && transfer?.txId && (
           <>
             <dt>Номер транзакции</dt>
             <dd className={styles.addressRow}>
@@ -198,7 +232,7 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
             <dd>{transfer.processedByName}</dd>
           </>
         )}
-        {showBalanceAfter && (
+        {!trial && showBalanceAfter && (
           <>
             <dt>Остаток после</dt>
             <dd>{formatRubles(transaction.balanceAfterKopecks ?? 0)}</dd>
@@ -208,7 +242,7 @@ const TransferCard = ({ detail, showOwner = false, children }) => {
         <dd className={styles.timeline}>
           {timeline.map((step) => (
             <span key={step.label} className={styles.step}>
-              {step.label} {formatDate(step.at)}
+              {step.label} {isPayout ? payoutDate(step.at) : formatDate(step.at)}
             </span>
           ))}
         </dd>
