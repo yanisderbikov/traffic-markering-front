@@ -776,6 +776,13 @@ export interface ApplicationDTO {
   moderatedByName?: string;
   /** Причина отказа; есть только у REJECTED */
   rejectionReason?: string;
+  /**
+   * На сколько процентов снижена выплата (1–99), иначе null
+   * @format int32
+   */
+  payoutReductionPercent?: number;
+  /** Причина снижения для креатора */
+  payoutReductionReason?: string;
   /** Как платит объявление: CONTINUOUS или SNAPSHOT («ссылка и промокод») */
   paymentModel?: string;
   /** Условия и состояние работы «ссылка и промокод»: ставки, снимок при подаче, материалы, надбавки */
@@ -937,6 +944,16 @@ export interface PlacementProofRequestDTO {
   proofUrl?: string;
 }
 
+/** Внутренняя памятка по проверке роликов объявления */
+export interface ModerationMemoDTO {
+  /**
+   * Краткие правила для менеджера. Пустая строка или null очищает памятку
+   * @minLength 0
+   * @maxLength 500
+   */
+  memo: string;
+}
+
 /** Заявка заказчика на пополнение: сколько он собирается перевести */
 export interface TopUpCreateRequestDTO {
   /**
@@ -1090,6 +1107,62 @@ export interface TopUpPaidRequestDTO {
    * @minItems 0
    */
   proofKeys: string[];
+}
+
+/** Проверка отправки и приёмки видео без создания оплачиваемого отклика */
+export interface ModerationTrialRequest {
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  moderatorUsername: string;
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  videoUrl: string;
+  /**
+   * Без оффера используем тестовую ставку 1 $ за 1 000 просмотров
+   * @format uuid
+   */
+  campaignId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  contentTopic?: string;
+  /**
+   * Не задано — попытаться получить просмотры с площадки
+   * @format int64
+   * @min 0
+   * @max 10000000000
+   */
+  views?: number;
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  statsRecordingKey?: string;
+}
+
+/** Статус тестовой заявки. Все суммы расчётные, деньги не перемещаются */
+export interface ModerationTrialDTO {
+  /** @format int64 */
+  id?: number;
+  publicId?: string;
+  moderatorUsername?: string;
+  campaignTitle?: string;
+  videoUrl?: string;
+  /** @format int64 */
+  views?: number;
+  /** @format int64 */
+  payoutKopecks?: number;
+  status?: string;
+  /** @format int32 */
+  payoutReductionPercent?: number;
+  reason?: string;
+  /** @format date-time */
+  createdAt?: string;
 }
 
 export interface StudioPresignRequestDTO {
@@ -1293,6 +1366,11 @@ export interface SocialAuthorizeResponseDTO {
   platform?: string;
   /** Адрес страницы согласия */
   authorizationUrl?: string;
+}
+
+export interface TrafficVisitRequest {
+  /** @format uuid */
+  eventId: string;
 }
 
 /** Запрос ссылки на прямую загрузку файла в хранилище */
@@ -1935,6 +2013,22 @@ export interface SnapshotQuoteDTO {
   retainUntil?: string;
 }
 
+export interface CreateTrafficLinkRequest {
+  name?: string;
+}
+
+export interface TrafficLinkDTO {
+  code?: string;
+  name?: string;
+  enabled?: boolean;
+  /** @format date-time */
+  createdAt?: string;
+  /** @format int64 */
+  totalVisits?: number;
+  /** @format int64 */
+  periodVisits?: number;
+}
+
 /** Отклик в очереди антифрода: сам отклик, последний замер и решение админа */
 export interface FraudApplicationDTO {
   /** Отклик креатора: и в списке заказчика, и в списке креатора */
@@ -2009,6 +2103,22 @@ export interface ViewSnapshotDTO {
   trafficSources?: Record<string, number>;
 }
 
+export interface DigestInviteDTO {
+  url?: string;
+  /** @format date-time */
+  expiresAt?: string;
+}
+
+export interface DigestStatusDTO {
+  botUsername?: string;
+  recipient?: string;
+  pendingRecipient?: string;
+  /** @format uuid */
+  pendingId?: string;
+  /** @format date-time */
+  expiresAt?: string;
+}
+
 /** Просмотры ролика от внешнего анализатора */
 export interface ViewsUpdateRequestDTO {
   /**
@@ -2058,6 +2168,10 @@ export interface PlacementDecisionRequestDTO {
   decision: "NOT_SELECTED" | "PENDING" | "VERIFIED" | "EARNED" | "REJECTED";
   /** Причина отказа; её увидит креатор */
   reason?: string;
+}
+
+export interface SetTrafficLinkEnabledRequest {
+  enabled: boolean;
 }
 
 /** Ручная смена репутации креатора */
@@ -2211,8 +2325,13 @@ export interface ModerationDecisionDTO {
   moderatorLabel?: string;
   /** APPROVED или REJECTED */
   decision?: string;
-  /** Причина отказа */
+  /** Причина отказа или снижения выплаты */
   reason?: string;
+  /**
+   * Процент снижения при одобрении
+   * @format int32
+   */
+  payoutReductionPercent?: number;
   /**
    * Когда заявка пришла менеджеру
    * @format date-time
@@ -2689,6 +2808,112 @@ export interface CurrentUserDTO {
   email?: string;
   /** true — войти можно только через Telegram */
   telegramOnly?: boolean;
+}
+
+/** Доступ к тестовой подаче и подключённые получатели без данных рабочих заявок */
+export interface ModerationTrialOptions {
+  allowed?: boolean;
+  botEnabled?: boolean;
+  botUsername?: string;
+  moderators?: Recipient[];
+}
+
+export interface Recipient {
+  username?: string;
+  busy?: boolean;
+}
+
+export interface CampaignRow {
+  /** @format uuid */
+  campaignId?: string;
+  title?: string;
+  status?: "DRAFT" | "ACTIVE" | "PAUSED" | "COMPLETED";
+  /** Ролики по времени отправки на модерацию. Статусы, просмотры и начисления на момент отчёта */
+  metrics?: VideoMetrics;
+}
+
+export interface PlatformRow {
+  platform?: "TELEGRAM" | "INSTAGRAM" | "TIKTOK" | "YOUTUBE_SHORTS";
+  /** @format int64 */
+  activeAccounts?: number;
+  /** @format int64 */
+  newAccounts?: number;
+  /** @format int64 */
+  activeOwners?: number;
+  /** Ролики по времени отправки на модерацию. Статусы, просмотры и начисления на момент отчёта */
+  metrics?: VideoMetrics;
+}
+
+export interface VideoAnalyticsDTO {
+  /** Начало периода включительно. Отсутствует для всего времени */
+  from?: string;
+  /** Конец периода не включительно */
+  to?: string;
+  timeZone?: string;
+  step?: "DAY" | "WEEK" | "MONTH";
+  /**
+   * Активные привязки сейчас в текущем режиме интеграции
+   * @format int64
+   */
+  activeAccounts?: number;
+  /**
+   * Из активных привязок впервые подключены в выбранном периоде
+   * @format int64
+   */
+  newAccounts?: number;
+  /**
+   * Уникальные владельцы активных привязок на всех площадках
+   * @format int64
+   */
+  activeOwners?: number;
+  /** @format int64 */
+  activeCampaigns?: number;
+  /** Ролики по времени отправки на модерацию. Статусы, просмотры и начисления на момент отчёта */
+  total?: VideoMetrics;
+  platforms?: PlatformRow[];
+  campaigns?: CampaignRow[];
+  points?: VideoPoint[];
+}
+
+/** Ролики по времени отправки на модерацию. Статусы, просмотры и начисления на момент отчёта */
+export interface VideoMetrics {
+  /** @format int64 */
+  submitted?: number;
+  /** @format int64 */
+  creators?: number;
+  /** @format int64 */
+  pending?: number;
+  /**
+   * Одобрены и завершены, включая одобренные со снижением
+   * @format int64
+   */
+  approved?: number;
+  /**
+   * Из одобренных со снижением выплаты
+   * @format int64
+   */
+  reduced?: number;
+  /** @format int64 */
+  rejected?: number;
+  /**
+   * Суммарные просмотры всех поданных роликов
+   * @format int64
+   */
+  views?: number;
+  /** @format int64 */
+  approvedViews?: number;
+  /**
+   * Начислено по этим роликам в центах USD
+   * @format int64
+   */
+  accruedKopecks?: number;
+}
+
+export interface VideoPoint {
+  from?: string;
+  to?: string;
+  /** Ролики по времени отправки на модерацию. Статусы, просмотры и начисления на момент отчёта */
+  metrics?: VideoMetrics;
 }
 
 import type {
@@ -3195,6 +3420,46 @@ export class Api<
       }),
 
     /**
+     * No description
+     *
+     * @tags AdminModeration
+     * @name Memo
+     * @summary Памятка для модераторов по объявлению
+     * @request GET:/api/admin/moderation/campaigns/{id}/memo
+     * @secure
+     */
+    memo: (id: string, params: RequestParams = {}) =>
+      this.request<ModerationMemoDTO, any>({
+        path: `/api/admin/moderation/campaigns/${id}/memo`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AdminModeration
+     * @name UpdateMemo
+     * @summary Задать или очистить памятку без изменения публичного описания
+     * @request PUT:/api/admin/moderation/campaigns/{id}/memo
+     * @secure
+     */
+    updateMemo: (
+      id: string,
+      data: ModerationMemoDTO,
+      params: RequestParams = {},
+    ) =>
+      this.request<ModerationMemoDTO, any>({
+        path: `/api/admin/moderation/campaigns/${id}/memo`,
+        method: "PUT",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
      * @description Заказчик сам заводит пополнение на сумму в центах и получает адрес TRON платформы, куда перевести USDT. Баланс не меняется, пока финансист не подтвердит поступление. 503 — адрес для пополнения не настроен
      *
      * @tags Wallet
@@ -3284,6 +3549,42 @@ export class Api<
         path: `/api/tech/earnings/credit`,
         method: "POST",
         secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags SuperAdminModerators
+     * @name ListTrials
+     * @summary Последние тестовые заявки текущего пользователя
+     * @request GET:/api/superadmin/moderation/tests
+     * @secure
+     */
+    listTrials: (params: RequestParams = {}) =>
+      this.request<ModerationTrialDTO[], any>({
+        path: `/api/superadmin/moderation/tests`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags SuperAdminModerators
+     * @name SubmitTrial
+     * @summary Отправить тестовый ролик выбранному менеджеру без начислений
+     * @request POST:/api/superadmin/moderation/tests
+     * @secure
+     */
+    submitTrial: (data: ModerationTrialRequest, params: RequestParams = {}) =>
+      this.request<ModerationTrialDTO, any>({
+        path: `/api/superadmin/moderation/tests`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
         ...params,
       }),
 
@@ -3617,6 +3918,27 @@ export class Api<
         path: `/api/social/${platform}/authorize`,
         method: "POST",
         secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags TrafficLinks
+     * @name RecordTrafficVisit
+     * @summary Отметить открытие страницы, один случайный eventId на открытие
+     * @request POST:/api/public/traffic-links/{code}/visit
+     */
+    recordTrafficVisit: (
+      code: string,
+      data: TrafficVisitRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/api/public/traffic-links/${code}/visit`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
         ...params,
       }),
 
@@ -4269,6 +4591,52 @@ export class Api<
     /**
      * No description
      *
+     * @tags TrafficLinks
+     * @name ListTrafficLinks
+     * @summary Переходы по источникам за всё время и за последние дни
+     * @request GET:/api/admin/traffic-links
+     * @secure
+     */
+    listTrafficLinks: (
+      query?: {
+        /** @format int32 */
+        days?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<TrafficLinkDTO[], any>({
+        path: `/api/admin/traffic-links`,
+        method: "GET",
+        query: query,
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags TrafficLinks
+     * @name CreateTrafficLink
+     * @summary Создать именную ссылку
+     * @request POST:/api/admin/traffic-links
+     * @secure
+     */
+    createTrafficLink: (
+      data: CreateTrafficLinkRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<TrafficLinkDTO, any>({
+        path: `/api/admin/traffic-links`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
      * @tags AdminFraud
      * @name RecheckAll
      * @summary Перепроверить все ролики в работе
@@ -4295,6 +4663,40 @@ export class Api<
     recheck: (id: string, params: RequestParams = {}) =>
       this.request<FraudApplicationDTO, any>({
         path: `/api/admin/fraud/applications/${id}/recheck`,
+        method: "POST",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AdminDigest
+     * @name StartDigest
+     * @summary Одноразовая ссылка в бот модерации на 10 минут
+     * @request POST:/api/admin/analytics/digest/start
+     * @secure
+     */
+    startDigest: (params: RequestParams = {}) =>
+      this.request<DigestInviteDTO, any>({
+        path: `/api/admin/analytics/digest/start`,
+        method: "POST",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AdminDigest
+     * @name ConfirmDigest
+     * @summary Подтвердить личный чат после проверки получателя
+     * @request POST:/api/admin/analytics/digest/confirm/{id}
+     * @secure
+     */
+    confirmDigest: (id: string, params: RequestParams = {}) =>
+      this.request<DigestStatusDTO, any>({
+        path: `/api/admin/analytics/digest/confirm/${id}`,
         method: "POST",
         secure: true,
         ...params,
@@ -4409,6 +4811,29 @@ export class Api<
     ) =>
       this.request<ApplicationDTO, any>({
         path: `/api/applications/${id}/placements/${kind}/decision`,
+        method: "PATCH",
+        body: data,
+        secure: true,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags TrafficLinks
+     * @name SetTrafficLinkEnabled
+     * @summary Приостановить или возобновить подсчёт переходов
+     * @request PATCH:/api/admin/traffic-links/{code}
+     * @secure
+     */
+    setTrafficLinkEnabled: (
+      code: string,
+      data: SetTrafficLinkEnabledRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/api/admin/traffic-links/${code}`,
         method: "PATCH",
         body: data,
         secure: true,
@@ -5101,6 +5526,23 @@ export class Api<
       }),
 
     /**
+     * No description
+     *
+     * @tags AdminModeration
+     * @name TrialOptions
+     * @summary Доступ к тестовой подаче и получатели в Telegram
+     * @request GET:/api/admin/moderation/trial-options
+     * @secure
+     */
+    trialOptions: (params: RequestParams = {}) =>
+      this.request<ModerationTrialOptions, any>({
+        path: `/api/admin/moderation/trial-options`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
      * @description Отклики с приложенным роликом, по которым ещё нет решения. Старые сверху
      *
      * @tags AdminModeration
@@ -5170,6 +5612,85 @@ export class Api<
       this.request<FraudApplicationDTO, any>({
         path: `/api/admin/fraud/applications/${id}`,
         method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * @description Последние 1–365 суток или всё время без days. Даты группируются в часовом поясе tz.
+     *
+     * @tags video-analytics-controller
+     * @name VideoAnalytics
+     * @summary Привязки и подача роликов по офферам, площадкам и периодам
+     * @request GET:/api/admin/analytics/videos
+     * @secure
+     */
+    videoAnalytics: (
+      query?: {
+        /** @format int32 */
+        days?: number;
+        /** @default "DAY" */
+        step?: "DAY" | "WEEK" | "MONTH";
+        /** @default "UTC" */
+        tz?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<VideoAnalyticsDTO, any>({
+        path: `/api/admin/analytics/videos`,
+        method: "GET",
+        query: query,
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AdminDigest
+     * @name DigestStatus
+     * @summary Получатель ежедневной сводки текущего администратора
+     * @request GET:/api/admin/analytics/digest
+     * @secure
+     */
+    digestStatus: (params: RequestParams = {}) =>
+      this.request<DigestStatusDTO, any>({
+        path: `/api/admin/analytics/digest`,
+        method: "GET",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags AdminDigest
+     * @name DisableDigest
+     * @summary Отключить свою сводку или отменить привязку
+     * @request DELETE:/api/admin/analytics/digest
+     * @secure
+     */
+    disableDigest: (params: RequestParams = {}) =>
+      this.request<void, any>({
+        path: `/api/admin/analytics/digest`,
+        method: "DELETE",
+        secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags SuperAdminModerators
+     * @name CancelTrial
+     * @summary Отозвать свою активную тестовую заявку
+     * @request DELETE:/api/superadmin/moderation/tests/{id}
+     * @secure
+     */
+    cancelTrial: (id: number, params: RequestParams = {}) =>
+      this.request<void, any>({
+        path: `/api/superadmin/moderation/tests/${id}`,
+        method: "DELETE",
         secure: true,
         ...params,
       }),

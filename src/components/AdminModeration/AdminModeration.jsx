@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import apiClient from '../../apiClient';
 import { FraudBadge, TrustBadge } from '../shared/FraudBadge/FraudBadge';
@@ -8,6 +8,8 @@ import PlacementReview from '../shared/Placement/PlacementReview';
 import { errorMessage } from '../../shared/auth';
 import { useSession } from '../../shared/session';
 import ModeratorRoster from './ModeratorRoster';
+import ModerationTests from './ModerationTests';
+import CampaignMemo from './CampaignMemo';
 import { formatRubles } from '../../shared/money';
 import { PLATFORM_LABELS, formatDate } from '../../shared/dictionaries';
 import Desk, { Empty, Retry } from '../AdminDashboard/Desk';
@@ -17,12 +19,44 @@ import styles from '../AdminFraud/AdminFraud.module.css';
 const MODERATION_URL = '/api/admin/moderation/applications';
 
 const AdminModeration = () => {
+  const { user } = useSession();
+  // При смене аккаунта не переносим открытую форму, результаты тестов и права.
+  if (!user) return null;
+  return <ModerationPage key={`${user.id ?? user.username}:${user.role}`} role={user.role} />;
+};
+
+const ModerationPage = ({ role }) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [rejecting, setRejecting] = useState(null);
-  const { user } = useSession();
+  const [testing, setTesting] = useState(false);
+  const [trialOptions, setTrialOptions] = useState(null);
+  const [optionsError, setOptionsError] = useState('');
+  const optionsRequest = useRef(0);
+  const superAdmin = role === 'SUPER_ADMIN';
+  const canTest = superAdmin || (role === 'ADMIN' && trialOptions?.allowed === true);
+
+  const refreshOptions = useCallback(async () => {
+    if (!superAdmin && role !== 'ADMIN') return false;
+    const request = ++optionsRequest.current;
+    try {
+      const { data } = await apiClient.api.trialOptions();
+      if (request !== optionsRequest.current) return false;
+      setTrialOptions(data);
+      setOptionsError('');
+      const allowed = superAdmin || data?.allowed === true;
+      if (!allowed) setTesting(false);
+      return allowed;
+    } catch (err) {
+      if (request !== optionsRequest.current) return false;
+      setTrialOptions(null);
+      setOptionsError(errorMessage(err, 'Не удалось загрузить менеджеров'));
+      if (!superAdmin) setTesting(false);
+      return superAdmin;
+    }
+  }, [role, superAdmin]);
 
   const load = useCallback(async () => {
     try {
@@ -38,7 +72,9 @@ const AdminModeration = () => {
 
   useEffect(() => {
     load();
-  }, [load]);
+    refreshOptions();
+    return () => { optionsRequest.current += 1; };
+  }, [load, refreshOptions]);
 
   const decide = async (application, status, reason) => {
     setBusyId(application.id);
@@ -72,12 +108,24 @@ const AdminModeration = () => {
           </p>
         </div>
         <div className={ui.pageHeadActions}>
+          {canTest && (
+            <button
+              type="button"
+              className={ui.btnPrimary}
+              aria-expanded={testing}
+              aria-controls={testing ? 'moderation-tests' : undefined}
+              onClick={() => setTesting(!testing)}
+            >
+              {testing ? 'Скрыть тест' : 'Тестовая заявка'}
+            </button>
+          )}
           <button
             type="button"
             className={ui.btnSecondary}
             onClick={() => {
               setLoading(true);
               load();
+              refreshOptions();
             }}
             disabled={loading}
           >
@@ -85,6 +133,15 @@ const AdminModeration = () => {
           </button>
         </div>
       </header>
+
+      {canTest && testing && (
+        <ModerationTests
+          superAdmin={superAdmin}
+          options={trialOptions}
+          optionsError={optionsError}
+          refreshOptions={refreshOptions}
+        />
+      )}
 
       <section className={ui.card}>
         {pageError ? (
@@ -110,6 +167,7 @@ const AdminModeration = () => {
                       <TrustBadge level={application.creatorTrustLevel} />
                     </div>
                     <div className={styles.badges}>
+                      <CampaignMemo campaignId={application.campaignId} title={application.campaignTitle} disabled={busy} />
                       <FraudBadge status={application.fraudStatus} score={application.fraudScore} />
                       <span className={ui.chipOutline}>{application.publicId}</span>
                     </div>
@@ -183,7 +241,7 @@ const AdminModeration = () => {
         )}
       </section>
 
-      {user?.role === 'SUPER_ADMIN' && <ModeratorRoster />}
+      {superAdmin && <ModeratorRoster />}
 
       <RejectDialog
         subject={rejecting && `${rejecting.creatorName} · ${rejecting.campaignTitle}`}
