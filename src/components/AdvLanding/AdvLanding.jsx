@@ -62,12 +62,6 @@ const PAINS = [
       'В одной кампании могут участвовать разные авторы. В кабинете видно, сколько просмотров набрал каждый ролик.',
   },
   {
-    icon: 'search',
-    pain: 'Половина просмотров из стран, где нас не купят',
-    answer:
-      'Выберите регион: СНГ или весь мир. Просмотры из других стран в расчёт не идут.',
-  },
-  {
     icon: 'refresh',
     pain: 'Биржа не вернула остаток бюджета',
     answer:
@@ -90,7 +84,7 @@ const STEPS = [
   {
     num: '02',
     title: 'Задайте ставку и правила',
-    text: 'Ставка за 1 000 просмотров, бюджет, площадки, регион, порог оплаты и лимит роликов на автора.',
+    text: 'Ставка за 1 000 просмотров, бюджет, площадки, порог оплаты и лимит роликов на автора.',
   },
   {
     num: '03',
@@ -108,7 +102,6 @@ const RULES = [
   { label: 'Ставка за 1 000 просмотров', value: '0,50 $' },
   { label: 'Бюджет кампании', value: '2 000 $' },
   { label: 'Площадки', value: 'Shorts, TikTok, Reels' },
-  { label: 'Регион просмотров', value: 'РФ, СНГ или весь мир' },
   { label: 'Оплата ролика', value: 'от 1 000 просмотров' },
   { label: 'Роликов от одного автора', value: 'не больше трёх' },
   { label: 'Длина ролика', value: 'от 15 секунд' },
@@ -135,7 +128,6 @@ const COMPARISON = [
   { label: 'Накрутка', before: 'Ваш риск', after: 'Не оплачивается' },
   { label: 'Откуда цифры', before: 'Скриншоты от блогера', after: 'Официальный API площадки' },
   { label: 'Охват', before: 'Один пост и один пик', after: 'Десятки роликов разных авторов' },
-  { label: 'География', before: 'Какая придёт', after: 'Только выбранный регион' },
   { label: 'Остаток', before: 'Вся сумма уходит сразу', after: 'Возвращается в кошелёк' },
 ];
 
@@ -175,11 +167,6 @@ const FAQ = [
     ),
   },
   {
-    question: 'Как работает регион просмотров?',
-    answer:
-      'Платформа оплачивает только просмотры из выбранного региона. Географию отдаёт только YouTube, и только если креатор подключил аналитику. Поэтому при регионе «СНГ» ролики из TikTok и Instagram не оплачиваются. При «весь мир» в расчёт идут все площадки.',
-  },
-  {
     question: 'Какие площадки поддерживаются?',
     answer: 'YouTube Shorts, TikTok и Instagram Reels. В кампании можно оставить только нужные.',
   },
@@ -204,7 +191,7 @@ const useInviter = () => {
       .partnerInvite(code)
       .then((res) => {
         if (!alive) return;
-        rememberReferralCode(res.data.code);
+        if (!apiClient.hasLiveToken()) rememberReferralCode(res.data.code);
         setInviter(res.data);
       })
       .catch(() => {
@@ -215,7 +202,7 @@ const useInviter = () => {
     };
   }, [code]);
 
-  return inviter;
+  return { code, inviter: inviter?.code === code ? inviter : null };
 };
 
 const InviteBadge = ({ inviter }) => (
@@ -247,8 +234,8 @@ const DemoCampaign = () => (
         <span className={styles.demoStatValue}>0,50 $</span>
       </div>
       <div className={styles.demoStat}>
-        <span className={styles.demoStatLabel}>Регион</span>
-        <span className={styles.demoStatValue}>СНГ</span>
+        <span className={styles.demoStatLabel}>Оплата ролика</span>
+        <span className={styles.demoStatValue}>от 1 000 просм.</span>
       </div>
     </div>
     <BudgetBar budgetKopecks={200000} spentKopecks={81600} />
@@ -273,8 +260,8 @@ const DemoCampaign = () => (
 );
 
 const AdvLanding = () => {
-  const inviter = useInviter();
-  const registerTo = registerWithReferral(inviter?.code);
+  const { code, inviter } = useInviter();
+  const registerTo = registerWithReferral(code);
 
   return (
     <PublicLayout startTo={registerTo}>
@@ -293,7 +280,7 @@ const AdvLanding = () => {
           <CtaLink to={registerTo} />
           <p className={styles.heroNote}>
             {inviter
-              ? 'Вход по приглашению. Пришлём код на почту.'
+              ? 'Регистрация по приглашению через Telegram или по почте.'
               : 'Для входа нужен код из письма. Пароль не нужен.'}
           </p>
         </div>

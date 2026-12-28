@@ -4,7 +4,6 @@ import { FraudBadge } from '../FraudBadge/FraudBadge';
 import Skeleton from '../Skeleton/Skeleton';
 import { formatRubles, formatViews } from '../../../shared/money';
 import { PLATFORM_LABELS, formatDate } from '../../../shared/dictionaries';
-import { isWorldRegion } from '../../../shared/viewRegion';
 import { isAwaitingVideo, videoReminder } from '../../../shared/workReminder';
 import PlacementWork from '../Placement/PlacementWork';
 import ui from '../../../shared/ui.module.css';
@@ -63,6 +62,7 @@ const hintOf = (application) => {
 
 const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
   const snapshot = Boolean(application.placement);
+  const reduced = ['APPROVED', 'COMPLETED'].includes(application.status) && application.payoutReductionPercent > 0;
   const stage = stageOf(application);
   const percent = Math.round((stage / STAGES.length) * 100);
   const chip = STATUS_CHIP[application.status] || {
@@ -71,8 +71,6 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
   };
   const platform =
     application.platformDescription || PLATFORM_LABELS[application.platform] || application.platform;
-  const geographyMissing =
-    !isWorldRegion(application.campaignViewRegion) && application.viewsGeographyKnown === false;
   const fraud = application.fraudStatus === 'SUSPICIOUS' || application.fraudStatus === 'FRAUD';
   const awaitingVideo = isAwaitingVideo(application);
   const reminder = awaitingVideo ? videoReminder(application) : null;
@@ -98,6 +96,7 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
           </div>
         </div>
         <div className={styles.badges}>
+          {application.brandTaskId && <span className={ui.chipOutline}>Бренд-аккаунты</span>}
           <FraudBadge status={application.fraudStatus} />
           <span className={chip.className}>{chip.label}</span>
         </div>
@@ -121,7 +120,7 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
 
       <div className={styles.numbers}>
         <span>
-          <span className={ui.muted}>Ставка </span>
+          <span className={ui.muted}>{reduced ? 'Ставка до снижения ' : 'Ставка '}</span>
           <b>
             {formatRubles(
               snapshot
@@ -144,20 +143,21 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
             <b>{formatViews(application.placement.billingViews)}</b>
           </span>
         )}
-        {!awaitingVideo && !snapshot && !isWorldRegion(application.campaignViewRegion) && !geographyMissing && (
-          <span>
-            <span className={ui.muted}>В расчёт </span>
-            <b>{formatViews(application.payableViews ?? 0)}</b>
-          </span>
-        )}
         {!awaitingVideo && (
           <span>
             <span className={ui.muted}>Начислено </span>
             <b className={ui.success}>{formatRubles(application.accruedKopecks ?? 0)}</b>
+            {application.brandBonusKopecks > 0 && <span> · в том числе бонус {formatRubles(application.brandBonusKopecks)}</span>}
           </span>
         )}
       </div>
 
+      {reduced && (
+        <p className={styles.reduction}>
+          <strong>Выплата снижена на {application.payoutReductionPercent}%.</strong>
+          {application.payoutReductionReason && ` ${application.payoutReductionReason}`}
+        </p>
+      )}
       {reminder ? (
         <p className={`${styles.reminder} ${styles[`reminder_${reminder.tone}`] || ''}`}>
           {reminder.text}
@@ -166,11 +166,6 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
         <p className={styles.hint}>{hintOf(application)}</p>
       )}
       {snapshot && <PlacementWork application={application} onChanged={onChanged} />}
-      {geographyMissing && !snapshot && (
-        <p className={styles.warn}>
-          География просмотров недоступна: просмотры по этой работе не оплачиваются.
-        </p>
-      )}
       {fraud && (
         <p className={styles.warn}>
           {application.fraudStatus === 'FRAUD'
@@ -191,7 +186,7 @@ const WorkCard = ({ application, onWithdraw, onChanged, busy = false }) => {
               Открыть оффер
             </Link>
           )}
-          {onWithdraw && (application.status === 'PENDING' || awaitingVideo) && (
+          {!application.brandTaskId && onWithdraw && (application.status === 'PENDING' || awaitingVideo) && (
             <button
               type="button"
               className={`${ui.btnDanger} ${ui.btnSmall}`}
